@@ -22,3 +22,20 @@
   .hero h1 { font-size: 26px; }
   .tool-grid { grid-template-columns: 1fr; }
 }
+
+/* live preview card */
+.live { margin-bottom: 28px; }
+.live-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin-bottom: 6px; }
+.live-head h2 { margin: 0; font-size: 16px; display: flex; align-items: center; gap: 8px; }
+.dot { width: 8px; height: 8px; border-radius: 50%; background: #3fb950; box-shadow: 0 0 0 3px rgba(63,185,80,.2); }
+.live-grid { display: grid; gap: 4px; margin: 10px 0 8px; }
+.lv-row { display: grid; grid-template-columns: 90px 1fr; align-items: center; gap: 8px; font-size: 12.5px; }
+.lv-row b { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lv-cells { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
+.lv { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 30px; border: 1px solid var(--border); border-radius: 6px; color: var(--text-dim); font-size: 11px; }
+.lv.days, .lv-days { color: var(--text-dim); font-size: 10.5px; }
+.lv.shift { background: color-mix(in srgb, var(--accent) 22%, var(--bg)); color: var(--text); border-color: color-mix(in srgb, var(--accent) 50%, var(--border)); font-variant-numeric: tabular-nums; }
+.lv.shift.pin { border-style: dashed; }
+.lv.closed { color: var(--warn); border-color: var(--warn); background: repeating-linear-gradient(135deg, transparent 0 4px, var(--border) 4px 5px); }
+.lv small { font-size: 9px; opacity: .7; }
+@media (max-width: 640px) { .lv-row { grid-template-columns: 64px 1fr; } .lv { min-height: 26px; font-size: 10px; } }

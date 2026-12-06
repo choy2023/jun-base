@@ -59,7 +59,7 @@
   "viol.overlap": "겹치는 시프트",
   "landing.title": "jun-base · 서버 도구",
   "landing.hero": "기억하는 도구들.",
-  "landing.lead": "jun-hub 도구는 브라우저에서 끝나고 잊습니다. 여기는 데이터가 남아요 — Spring Boot, PostgreSQL, Docker 컨테이너 하나. 편집은 로그인 후. 소스는 GitHub에.",
+  "landing.lead": "jun-hub 도구는 브라우저에서 끝나고 잊습니다. 여기는 데이터가 남아요 — Spring Boot, PostgreSQL, Docker 컨테이너 하나. 읽기는 공개, 편집은 로그인. 소스는 GitHub에.",
   "landing.open": "열기 →",
   "landing.next": "다음 작업 목록",
   "tool.shift.name": "시프트 플래너",
@@ -92,5 +92,8 @@
   "login.readonly": "읽기 전용 — 편집하려면 로그인하세요.",
   "login.passwordPh": "비밀번호",
   "login.logout": "로그아웃",
-  "login.loggedOut": "로그아웃 — 읽기 전용."
+  "login.loggedOut": "로그아웃 — 읽기 전용.",
+  "landing.liveTitle": "라이브 — 이번 주 시프트표",
+  "landing.openFull": "플래너 열기 →",
+  "landing.liveNote": "로그인 없이 볼 수 있어요(ADR-0012). 운영 인스턴스의 데모 데이터입니다."
 }

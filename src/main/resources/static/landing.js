@@ -50,3 +50,44 @@ themeBtn.addEventListener("click", () => {
   r.dataset.theme = r.dataset.theme === "dark" ? "light" : "dark";
   try { localStorage.setItem("jun-theme", r.dataset.theme); } catch (_) {}
 });
+
+// ---- live preview: fetch this week's roster through the public read API (ADR-0012).
+const DAY = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+function monday(d) { const x = new Date(d); const day = (x.getDay() + 6) % 7; x.setDate(x.getDate() - day); x.setHours(0, 0, 0, 0); return x; }
+// local-date ISO (not toISOString: that is UTC and would shift the date before 11:00 NZ time)
+const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+
+async function renderLive() {
+  const card = document.getElementById("live-card");
+  try {
+    const m = monday(new Date());
+    const [week, staff] = await Promise.all([
+      fetch(`/base/api/shift/week?date=${iso(m)}`).then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); }),
+      fetch("/base/api/shift/staff").then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); }),
+    ]);
+    const byStaff = new Map(staff.map((s) => [s.id, s]));
+    const people = staff.filter((s) => s.active);
+    const days = week.dayNotes || [];
+    const closed = new Set(days.filter((n) => n.kind === "CLOSED").map((n) => n.day));
+    document.getElementById("live-summary").textContent =
+      `${people.length} staff · ${week.assignments.length} shifts · ${week.filledSlots}/${week.requiredSlots} slots filled` +
+      (closed.size ? ` · ${closed.size} closed day${closed.size > 1 ? "s" : ""}` : "");
+    const grid = document.getElementById("live-grid");
+    grid.innerHTML = people
+      .map((s) => {
+        const cells = DAY.map((_, dow) => {
+          const date = iso(new Date(m.getTime() + dow * 864e5));
+          if (closed.has(date)) return `<span class="lv closed" title="closed">✕</span>`;
+          const a = week.assignments.find((x) => x.staffId === s.id && x.dayOfWeek === dow);
+          return a ? `<span class="lv shift${a.pinned ? " pin" : ""}" title="${a.label || ""} ${a.startTime.slice(0, 5)}–${a.endTime.slice(0, 5)}">${a.startTime.slice(0, 5)}</span>` : `<span class="lv"></span>`;
+        }).join("");
+        return `<div class="lv-row"><b>${s.name}</b><div class="lv-cells">${cells}</div></div>`;
+      })
+      .join("") +
+      `<div class="lv-row lv-days"><b></b><div class="lv-cells">${DAY.map((d, i) => `<span class="lv">${d}<small>${String(new Date(m.getTime() + i * 864e5).getDate()).padStart(2, "0")}</small></span>`).join("")}</div></div>`;
+    card.hidden = false;
+  } catch (_) {
+    card.hidden = true; // no backend on this host → the landing still works as a tool list
+  }
+}
+renderLive();

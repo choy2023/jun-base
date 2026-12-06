@@ -2,7 +2,7 @@
 
 The stateful cousin of [jun-hub](https://github.com/choy2023/jun-hub). jun-hub is static tools that finish in the browser with no build step and no server; **jun-base is the same idea for tools that need a server and a database** — one small Spring Boot app, one PostgreSQL, one deploy.
 
-**Live:** [junhub.dev/base](https://junhub.dev/base) — a small landing page listing the tools; the first one is the [Shift Planner](https://junhub.dev/base/shift/) — **open to view, no login**; editing needs the manager password (ADR-0012). The landing mirrors jun-hub's registry pattern (`static/landing.js`), so a new tool is one entry there plus a folder.
+**Live:** [junhub.dev/base](https://junhub.dev/base) — a small landing page listing the tools; the first one is the [Shift Planner](https://junhub.dev/base/shift/) — **open to view, no login**; editing needs the manager password (ADR-0012). The landing mirrors jun-hub's registry pattern (`static/landing.js`), so a new tool is one entry there plus a folder, and shows this week's roster live through the public read API.
 
 ## Tools
 

@@ -59,7 +59,7 @@
   "viol.overlap": "シフトが重複",
   "landing.title": "jun-base · サーバーツール",
   "landing.hero": "覚えているツール。",
-  "landing.lead": "jun-hubのツールはブラウザで終わって忘れます。こちらはデータが残ります — Spring Boot、PostgreSQL、Dockerコンテナ1つ。編集はログイン後。ソースはGitHub。",
+  "landing.lead": "jun-hubのツールはブラウザで終わって忘れます。こちらはデータが残ります — Spring Boot、PostgreSQL、Dockerコンテナ1つ。閲覧は公開、編集はログイン。ソースはGitHub。",
   "landing.open": "開く →",
   "landing.next": "次の作業",
   "tool.shift.name": "シフトプランナー",
@@ -92,5 +92,8 @@
   "login.readonly": "閲覧のみ — 編集するにはログインしてください。",
   "login.passwordPh": "パスワード",
   "login.logout": "ログアウト",
-  "login.loggedOut": "ログアウト — 閲覧のみ。"
+  "login.loggedOut": "ログアウト — 閲覧のみ。",
+  "landing.liveTitle": "ライブ — 今週のシフト",
+  "landing.openFull": "プランナーを開く →",
+  "landing.liveNote": "ログインなしで閲覧できます（ADR-0012）。運用インスタンスのデモデータです。"
 }

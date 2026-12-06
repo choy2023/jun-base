@@ -37,7 +37,7 @@
       <h1 data-i18n="landing.hero">Tools that remember.</h1>
       <p class="lead" data-i18n="landing.lead">
         jun-hub tools finish in your browser and forget. These ones keep their data — Spring Boot, PostgreSQL,
-        one Docker container. Sign in to edit; the source is on GitHub.
+        one Docker container. Open to read; sign in to edit. Source on GitHub.
       </p>
     </section>
 
@@ -51,12 +51,23 @@
       </noscript>
     </section>
 
+    <!-- Live preview: the point of jun-base is that it has a server, so show the server answering. -->
+    <section class="card live" id="live-card" hidden aria-live="polite">
+      <div class="live-head">
+        <h2><span class="dot" aria-hidden="true"></span> <span data-i18n="landing.liveTitle">Live — this week's roster</span></h2>
+        <a class="tool-open" href="/base/shift/" data-i18n="landing.openFull">Open the planner →</a>
+      </div>
+      <div id="live-summary" class="muted small"></div>
+      <div id="live-grid" class="live-grid"></div>
+      <p class="muted small" data-i18n="landing.liveNote">Public read, no sign-in (ADR-0012). Data is the demo roster on the production instance.</p>
+    </section>
+
     <section class="card coming">
       <h2 data-i18n="landing.next">Next on the bench</h2>
       <ul class="muted">
-        <li>Staff roles (trial / junior / senior / manager) with a "senior always on site" rule</li>
-        <li>Public holidays and one-off day notes that the auto-fill respects</li>
         <li>Month view over the accumulated weeks</li>
+        <li>Change log — who changed what, when (audit trail)</li>
+        <li>Shift labels as a preset list (opening / middle / close) with colours</li>
       </ul>
     </section>
   </main>
