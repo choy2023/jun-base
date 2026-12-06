@@ -1,0 +1,16 @@
+# Architecture Decision Records
+
+Short, immutable log of the decisions that shaped jun-base. Newer ADRs may supersede older ones; they never get edited in place.
+
+Format: **Context → Options → Decision → Consequences**. Each file is ~30 lines on purpose.
+
+| # | Title | Status |
+|---|---|---|
+| [0001](0001-single-password-session-auth.md) | Single-password + session-cookie auth | Accepted |
+| [0002](0002-iso-monday-week.md) | Week = ISO week starting Monday | Accepted |
+| [0003](0003-availability-is-weekday-only.md) | Availability is weekday-only (no hours-of-day) in v1 | Accepted |
+| [0004](0004-greedy-scheduler-over-solver.md) | Greedy most-constrained-first scheduler instead of an ILP/CP solver | Accepted |
+| [0005](0005-flyway-over-hibernate-ddl.md) | Flyway owns the schema, Hibernate only validates | Accepted |
+| [0006](0006-csrf-cookie-token-for-spa.md) | CSRF protection via double-submit cookie (XSRF-TOKEN) | Accepted |
+| [0007](0007-modular-monolith-one-table-set-per-tool.md) | One deployable, one schema, tables prefixed per tool | Accepted |
+| [0008](0008-replace-all-keyed-by-id.md) | Replace-all upserts are keyed by id, never by content | Accepted |

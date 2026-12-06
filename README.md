@@ -1,0 +1,91 @@
+# jun-base
+
+The stateful cousin of [jun-hub](https://github.com/choy2023/jun-hub). jun-hub is static tools that finish in the browser with no build step and no server; **jun-base is the same idea for tools that need a server and a database** — one small Spring Boot app, one PostgreSQL, one deploy.
+
+**Live:** [junhub.dev/base](https://junhub.dev/base) (password-protected — it holds staff data)
+
+## Tools
+
+| Tool | What | Status |
+|---|---|---|
+| **shift-planner** | Weekly roster builder: staff availability, recurring shift templates, constraint-based auto-fill, rule validation, ICS export | beta |
+
+Each tool lives in its own package (`dev.junhub.base.<tool>`) and owns its tables. Tools never import each other; shared code goes in `common/`. See [ADR-0007](docs/adr/0007-modular-monolith-one-table-set-per-tool.md).
+
+## Stack
+
+Java 21 · Spring Boot 4.0 · Spring Security 7 (session cookie + CSRF) · Spring Data JPA (Hibernate, `validate` only) · **Flyway** (schema as reviewed SQL) · PostgreSQL 15 · vanilla ES modules on the frontend (no framework, no build) · Docker Compose.
+
+## shift-planner
+
+### How it works
+1. **Staff** — name, max/min hours per week, availability as seven day toggles (Monday-first).
+2. **Templates** — "Tuesday 09:00–17:00, need 2". Recurring weekly. Same-day shifts only in v1.
+3. **Week** — a staff × day grid. Drag a person onto a day, click `+`, or hit **Auto-fill**.
+4. **Auto-fill** keeps anything you pinned 📌 and fills the rest with a greedy most-constrained-first pass: it picks the slot with the fewest eligible people first, then gives each slot to the eligible person with the fewest hours so far (ties break toward people under their minimum). Unfillable slots are reported, not hidden.
+5. **Rules** are re-evaluated on every change: availability, one-shift-per-day, max hours (error), min hours (warning), under/over-staffing per template.
+6. **ICS** exports the week (or one person's week) as a calendar file with stable UIDs, so re-importing an updated rota replaces events instead of duplicating them.
+
+### The scheduler in one paragraph
+It is a pure function (`Scheduler.schedule(weekStart, templates, staff, existingPinned, random)`) with no Spring and no DB, so its 10 unit tests *are* the specification: fairness spread, most-constrained-first avoiding the classic greedy trap, pinned rows surviving and constraining the rest, determinism per seed. Why not a solver? Read [ADR-0004](docs/adr/0004-greedy-scheduler-over-solver.md).
+
+## Architecture decisions
+
+Short ADRs under [`docs/adr/`](docs/adr/README.md): single-password session auth, ISO-Monday weeks, weekday-only availability, greedy over solver, Flyway over `ddl-auto`, CSRF double-submit for an SPA, modular monolith.
+
+Two of them exist because I hit the wall and wrote it down so you don't have to:
+- **CSRF + SPA** — the Xor handler rejects your cookie-as-header, and `CookieCsrfTokenRepository` is deferred so an over-eager ignore list means no cookie is ever issued.
+- **Lombok + a broken import** — one bad `import` in any file makes javac fail before annotation processing, so every `@Getter` in the project "disappears" and you get 200 misleading `cannot find symbol: getId()` errors. Fix the real compile error first.
+
+## Run it
+
+```bash
+cp .env.example .env          # fill DB creds + BASE_PASSWORD_HASH (bcrypt)
+docker compose up -d --build  # api on 127.0.0.1:8083, db on 127.0.0.1:5434
+```
+
+Both ports bind to loopback only. In production the host's `jun-hub` nginx container proxies `/base/` to `base-api:8080` over a shared Docker network (`jun-edge`), and a cloudflared tunnel publishes it at `junhub.dev/base`. Nothing listens on the LAN.
+
+Generate a bcrypt hash for `BASE_PASSWORD_HASH`:
+
+```bash
+./gradlew -q hashPassword -Ppassword='yours'
+```
+
+## Tests
+
+```bash
+./gradlew test     # 17 unit tests: scheduler spec (10) + rule validator (7), H2, no Docker needed
+```
+
+The API itself is exercised by an end-to-end script (`scripts/api-test.js`, Node, no dependencies) against the running container: auth, CSRF rejection, validation, auto-schedule, ICS shape.
+
+## Layout
+
+```
+src/main/java/dev/junhub/base/
+├── auth/       login/logout/me — one principal, session cookie
+├── config/     SecurityConfig (CSRF, CORS, session)
+├── shift/      the tool: entities, repos, service, controller,
+│               RuleValidator (pure), Scheduler (pure), IcsBuilder
+└── BaseApplication.java
+src/main/resources/
+├── db/migration/V1__shift_planner.sql   ← schema lives here, reviewed
+└── static/                              ← the SPA: index.html, i18n.js, shift/app.js, lang/
+docs/adr/                                ← decisions and their consequences
+```
+
+## Relationship to jun-hub
+
+| | jun-hub | jun-base |
+|---|---|---|
+| Tools | one-shot file transforms | stateful planning tools |
+| Server | nginx static | Spring Boot + PostgreSQL |
+| Build | none | Gradle (backend only; frontend is still no-build) |
+| Data | never leaves the browser | stored in your own PostgreSQL, loopback-bound |
+| Frontend | React (UMD) + htm | vanilla ES modules |
+| i18n | same tiny `i18n.js`, same `lang/*.json`, shared `jun-lang` preference | ← |
+
+## License
+
+Personal project. Not a product.
