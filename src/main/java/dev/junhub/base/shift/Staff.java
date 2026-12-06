@@ -2,6 +2,8 @@ package dev.junhub.base.shift;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
@@ -67,6 +69,16 @@ public class Staff {
     @NotNull
     @Column(name = "active", nullable = false)
     private boolean active = true;
+
+    /** Closed set, ordered TRIAL < JUNIOR < SENIOR < MANAGER (ADR-0010). Persisted by name. */
+    @NotNull
+    @Enumerated(EnumType.STRING)
+    @Column(name = "role", nullable = false, length = 16)
+    private StaffRole role = StaffRole.JUNIOR;
+
+    public boolean isSenior() {
+        return role != null && role.countsAsSenior();
+    }
 
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;

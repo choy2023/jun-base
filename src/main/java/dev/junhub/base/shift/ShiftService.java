@@ -58,6 +58,7 @@ public class ShiftService {
             s.setMinHoursPerWeek(in.minHoursPerWeek());
             s.setAvailability(new ArrayList<>(in.availability()));
             s.setActive(in.active() == null || in.active());
+            s.setRole(StaffRole.parse(in.role()));
             kept.add(s);
         }
         // Whatever is still in byId was not in the payload → delete (assignments cascade at the DB).
@@ -166,7 +167,7 @@ public class ShiftService {
     }
 
     static StaffOut toOut(Staff s) {
-        return new StaffOut(s.getId(), s.getName(), s.getMaxHoursPerWeek(), s.getMinHoursPerWeek(), s.getAvailability(), s.isActive());
+        return new StaffOut(s.getId(), s.getName(), s.getMaxHoursPerWeek(), s.getMinHoursPerWeek(), s.getAvailability(), s.isActive(), s.getRole());
     }
 
     static TemplateOut toOut(ShiftTemplate t) {

@@ -25,6 +25,7 @@ class RuleValidatorTest {
             a.add(i < av.length ? av[i] : true);
         }
         s.setAvailability(a);
+        s.setRole(StaffRole.SENIOR); // R7 (ADR-0010) is covered in SeniorCoverTest; here everyone qualifies
         return s;
     }
 

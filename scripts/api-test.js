@@ -51,13 +51,19 @@ async function call(method, path, body, { raw = false } = {}) {
 
   console.log("=== staff ===");
   const staffIn = [
-    { id: null, name: "Alice", maxHoursPerWeek: 40, minHoursPerWeek: 0, availability: [true, true, true, true, true, false, false], active: true },
-    { id: null, name: "Bob", maxHoursPerWeek: 24, minHoursPerWeek: 8, availability: [false, true, true, true, true, true, true], active: true },
-    { id: null, name: "Miu", maxHoursPerWeek: 40, minHoursPerWeek: 0, availability: [true, false, true, false, true, true, true], active: true },
+    { id: null, name: "Alice", maxHoursPerWeek: 40, minHoursPerWeek: 0, availability: [true, true, true, true, true, false, false], active: true, role: "SENIOR" },
+    { id: null, name: "Bob", maxHoursPerWeek: 24, minHoursPerWeek: 8, availability: [false, true, true, true, true, true, true], active: true, role: "SENIOR" },
+    { id: null, name: "Miu", maxHoursPerWeek: 40, minHoursPerWeek: 0, availability: [true, false, true, false, true, true, true], active: true, role: "SENIOR" },
   ];
   r = await call("PUT", "/api/shift/staff", staffIn);
   c("PUT staff → 3", r.status === 200 && r.json.length === 3, r.json.map((s) => s.id));
-  const alice = r.json.find((s) => s.name === "Alice");
+  c("roles round-trip as enum names", r.json.every((s) => s.role === "SENIOR"), r.json.map((s) => s.role));
+  r = await call("PUT", "/api/shift/staff", [{ ...staffIn[0], role: "shift lead" }]);
+  c("unknown role → 400", r.status === 400, r.status);
+  r = await call("PUT", "/api/shift/staff", [{ ...staffIn[0], role: "junior" }]);
+  c("role parse is case-insensitive ('junior' → JUNIOR)", r.status === 200 && r.json[0].role === "JUNIOR", r.json[0]?.role);
+  r = await call("PUT", "/api/shift/staff", staffIn); // restore
+  let alice = r.json.find((s) => s.name === "Alice");
   r = await call("PUT", "/api/shift/staff", [{ ...staffIn[0], maxHoursPerWeek: 99 }]);
   c("max hours 99 → 400 (validation)", r.status === 400, r.status);
   r = await call("PUT", "/api/shift/staff", [{ ...staffIn[0], availability: [true, false] }]);
@@ -99,7 +105,7 @@ async function call(method, path, body, { raw = false } = {}) {
   c("auto rows are not pinned", w.assignments.every((a) => !a.pinned));
 
   console.log("=== manual pin + validation ===");
-  const bob = (await call("GET", "/api/shift/staff")).json.find((s) => s.name === "Bob");
+  let bob = (await call("GET", "/api/shift/staff")).json.find((s) => s.name === "Bob");
   const monTpl = (await call("GET", "/api/shift/templates")).json.find((x) => x.dayOfWeek === 0);
   r = await call("PUT", `/api/shift/week?weekStart=${week}`, [{ staffId: bob.id, templateId: monTpl.id, pinned: true }]);
   c("PUT week with Bob pinned on Monday (Bob unavailable) → R1 flagged", r.json.violations.some((v) => v.code === "R1_AVAILABILITY"));
@@ -115,6 +121,41 @@ async function call(method, path, body, { raw = false } = {}) {
   c("ICS: DTSTAMP is UTC", /DTSTAMP:\d{8}T\d{6}Z/.test(ics));
   const icsBob = await (await call("GET", `/api/shift/ics?weekStart=${week}&staffId=${bob.id}`, undefined, { raw: true })).text();
   c("ICS filtered to Bob only", (icsBob.match(/BEGIN:VEVENT/g) || []).length >= 1 && !icsBob.includes("SUMMARY:Alice"));
+
+  console.log("=== roles + R7 (ADR-0010) ===");
+  // two juniors only on a template → R7 error; adding a senior clears it
+  r = await call("PUT", "/api/shift/staff", [
+    { id: null, name: "J1", maxHoursPerWeek: 40, minHoursPerWeek: 0, availability: [true, true, true, true, true, true, true], active: true, role: "JUNIOR" },
+    { id: null, name: "J2", maxHoursPerWeek: 40, minHoursPerWeek: 0, availability: [true, true, true, true, true, true, true], active: true, role: "TRIAL" },
+    { id: null, name: "S1", maxHoursPerWeek: 40, minHoursPerWeek: 0, availability: [true, true, true, true, true, true, true], active: true, role: "SENIOR" },
+  ]);
+  const [j1, j2, s1] = r.json;
+  r = await call("PUT", "/api/shift/templates", [{ id: null, dayOfWeek: 0, startTime: "17:00:00", endTime: "22:00:00", headcount: 2, label: "Close", active: true }]);
+  const closeR7 = r.json[0];
+  r = await call("PUT", `/api/shift/week?weekStart=${week}`, [
+    { staffId: j1.id, templateId: closeR7.id, pinned: true }, { staffId: j2.id, templateId: closeR7.id, pinned: true },
+  ]);
+  c("R7_NO_SENIOR when a junior and a trial are alone", r.json.violations.some((v) => v.code === "R7_NO_SENIOR" && v.severity === "ERROR"), r.json.violations.map((v) => v.code));
+  c("R7 detail carries have=2", r.json.violations.find((v) => v.code === "R7_NO_SENIOR")?.detail?.have === 2);
+  r = await call("PUT", `/api/shift/week?weekStart=${week}`, [
+    { staffId: s1.id, templateId: closeR7.id, pinned: true }, { staffId: j2.id, templateId: closeR7.id, pinned: true },
+  ]);
+  c("a senior on the shift clears R7", !r.json.violations.some((v) => v.code === "R7_NO_SENIOR"));
+  // auto with a junior-only roster → refuses to fill (no "junior alone" roster)
+  await call("PUT", `/api/shift/week?weekStart=${week}`, []);
+  r = await call("POST", `/api/shift/auto?weekStart=${week}&seed=1`);
+  c("auto puts a senior + one other on the 2-slot close", r.json.week.assignments.length === 2 && r.json.week.assignments.some((a) => a.staffId === s1.id), r.json.week.assignments.map((a) => a.staffName));
+  c("auto result has no R7", !r.json.week.violations.some((v) => v.code === "R7_NO_SENIOR"));
+  r = await call("PUT", "/api/shift/staff", [{ ...j1 }, { ...j2 }]); // juniors only
+  await call("PUT", `/api/shift/week?weekStart=${week}`, []);
+  r = await call("POST", `/api/shift/auto?weekStart=${week}&seed=1`);
+  c("auto with no senior available → slot unfilled, never junior-only", r.json.assigned === 0 && r.json.unfilled === 2 && r.json.week.assignments.length === 0, { assigned: r.json.assigned, unfilled: r.json.unfilled });
+  // restore the standard roster + clean this template. replaceAll re-creates rows with NEW ids, so
+  // every id captured earlier (alice/bob/miu) is stale from here on — re-read them.
+  r = await call("PUT", "/api/shift/staff", staffIn);
+  alice = r.json.find((x) => x.name === "Alice");
+  bob = r.json.find((x) => x.name === "Bob");
+  await call("PUT", "/api/shift/templates", []);
 
   console.log("=== overnight + R6 (ADR-0009) ===");
   // The shop's real pattern: close Sun 22:00→02:00, open Mon 10:20. Only 8h20m of rest → R6_REST error.

@@ -15,3 +15,4 @@ Format: **Context → Options → Decision → Consequences**. Each file is ~30 
 | [0007](0007-modular-monolith-one-table-set-per-tool.md) | One deployable, one schema, tables prefixed per tool | Accepted |
 | [0008](0008-replace-all-keyed-by-id.md) | Replace-all upserts are keyed by id, never by content | Accepted |
 | [0009](0009-overnight-shifts-and-minimum-rest.md) | Overnight shifts (end ≤ start → next day) and a 10h/12h minimum-rest rule | Accepted |
+| [0010](0010-staff-roles-and-senior-coverage.md) | Staff roles are an enum; a senior must be on site for every shift | Accepted |

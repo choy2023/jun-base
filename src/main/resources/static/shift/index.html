@@ -60,6 +60,15 @@
               <label><span data-i18n="staff.max">Max h/wk</span><input id="staff-max" type="number" min="0" max="80" value="40"></label>
               <label><span data-i18n="staff.min">Min h/wk</span><input id="staff-min" type="number" min="0" max="80" value="0"></label>
             </div>
+            <label><span data-i18n="staff.role">Role</span>
+              <select id="staff-role" required>
+                <option value="TRIAL" data-i18n="role.TRIAL">Trial</option>
+                <option value="JUNIOR" data-i18n="role.JUNIOR">Junior</option>
+                <option value="SENIOR" data-i18n="role.SENIOR">Senior</option>
+                <option value="MANAGER" data-i18n="role.MANAGER">Manager</option>
+              </select>
+            </label>
+            <p class="muted small" data-i18n="staff.roleHint">Every shift needs at least one Senior or Manager on site.</p>
             <div class="days" id="staff-days" role="group" aria-label="Available days"></div>
             <button type="submit" class="btn" data-i18n="staff.add">Add</button>
           </form>

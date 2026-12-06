@@ -63,5 +63,14 @@
   "landing.open": "開く →",
   "landing.next": "次の作業",
   "tool.shift.name": "シフトプランナー",
-  "tool.shift.desc": "週間シフト表：スタッフの稼働可能日・繰り返しテンプレート・制約ベースの自動配置（公平性・上限時間・最小休憩）・ICS出力。"
+  "tool.shift.desc": "週間シフト表：スタッフの稼働可能日・繰り返しテンプレート・制約ベースの自動配置（公平性・上限時間・最小休憩）・ICS出力。",
+  "staff.role": "役職",
+  "staff.roleHint": "すべてのシフトにシニアまたはマネージャーが1人以上必要です。",
+  "staff.roleChanged": "{name} → {role}",
+  "role.TRIAL": "トライアル",
+  "role.JUNIOR": "ジュニア",
+  "role.SENIOR": "シニア",
+  "role.MANAGER": "マネージャー",
+  "role.seniorMark": "シニア扱い（常駐ルールの対象）",
+  "viol.r7": "{day} {label}（{range}）{have}人配置・シニア/マネージャーなし"
 }

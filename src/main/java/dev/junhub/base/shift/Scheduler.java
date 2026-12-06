@@ -22,6 +22,9 @@ import java.util.Set;
  *        - then id (stable tie-break)
  *      Eligible = active, available that weekday, no shift that day yet, does not exceed max hours, and
  *      does not create a rest violation (R6 hard: < REST_ERROR_HOURS from an adjacent shift, ADR-0009).
+ *   2b. Senior cover (ADR-0010): the FIRST slot of every template may only go to a SENIOR/MANAGER. If the
+ *       template has no eligible senior, that slot is reported unfilled rather than filled with juniors.
+ *       The remaining slots are open to everyone, least-hours-first.
  *        - among tied candidates, prefer the one whose placement leaves the largest rest gap (R6 soft: < REST_WARN_HOURS)
  *   4. Slots with no eligible candidate are reported as unfilled; the manager resolves them by hand.
  *
@@ -52,6 +55,7 @@ public final class Scheduler {
         Map<Long, Integer> minutes = new HashMap<>();          // staffId → minutes this week
         Map<Long, Set<Integer>> daysWorked = new HashMap<>();  // staffId → set of weekdays
         Map<Long, Integer> filledByTemplate = new HashMap<>(); // templateId → already assigned count
+        Map<Long, Boolean> seniorOnTemplate = new HashMap<>();    // templateId → a senior is already on it (R7)
         List<Assignment> result = new ArrayList<>();
         Map<Long, List<Assignment>> placedByStaff = new HashMap<>(); // staffId → every shift that affects rest (any week)
 
@@ -68,6 +72,9 @@ public final class Scheduler {
                 minutes.merge(a.getStaff().getId(), a.getTemplate().minutes(), Integer::sum);
                 daysWorked.computeIfAbsent(a.getStaff().getId(), k -> new HashSet<>()).add(a.getTemplate().getDayOfWeek());
                 filledByTemplate.merge(a.getTemplate().getId(), 1, Integer::sum);
+                if (a.getStaff().isSenior()) {
+                    seniorOnTemplate.put(a.getTemplate().getId(), true);
+                }
                 placedByStaff.computeIfAbsent(a.getStaff().getId(), k -> new ArrayList<>()).add(a);
             }
         }
@@ -84,8 +91,13 @@ public final class Scheduler {
         // ---- 2. most-constrained-first: count eligible per template now (static estimate), longest first as tiebreak
         Map<Long, Integer> eligibleCount = new HashMap<>();
         for (ShiftTemplate t : activeTemplates) {
+            boolean needSenior = !seniorOnTemplate.getOrDefault(t.getId(), false)
+                    && filledByTemplate.getOrDefault(t.getId(), 0) < t.getHeadcount();
             int n = 0;
             for (Staff s : activeStaff) {
+                if (needSenior && !s.isSenior()) {
+                    continue;
+                }
                 if (eligible(s, t, weekStart, minutes, daysWorked, placedByStaff)) {
                     n++;
                 }
@@ -95,17 +107,26 @@ public final class Scheduler {
         slots.sort(Comparator
                 .comparingInt((ShiftTemplate t) -> eligibleCount.get(t.getId()))
                 .thenComparing(Comparator.comparingInt(ShiftTemplate::minutes).reversed())
-                .thenComparing(ShiftTemplate::getId));
+                .thenComparing(t -> t.getId() == null ? 0L : t.getId())); // id is a stable tie-break only; must not NPE on unsaved templates
 
         // ---- 3. fill
         List<ShiftTemplate> unfilled = new ArrayList<>();
+        Set<Long> abandoned = new HashSet<>(); // templates whose senior slot could not be filled → do not fill juniors into it either
         for (ShiftTemplate t : slots) {
+            if (abandoned.contains(t.getId())) {
+                unfilled.add(t);
+                continue;
+            }
             Staff best = null;
             int bestScore = Integer.MAX_VALUE;
             int bestGap = Integer.MAX_VALUE;
             int bestMinGap = Integer.MIN_VALUE;
             List<Staff> tied = new ArrayList<>();
+            boolean needSenior = !seniorOnTemplate.getOrDefault(t.getId(), false);
             for (Staff s : activeStaff) {
+                if (needSenior && !s.isSenior()) {
+                    continue;
+                }
                 if (!eligible(s, t, weekStart, minutes, daysWorked, placedByStaff)) {
                     continue;
                 }
@@ -128,6 +149,9 @@ public final class Scheduler {
             }
             if (best == null) {
                 unfilled.add(t);
+                if (needSenior) {
+                    abandoned.add(t.getId()); // R7: never fill the rest of this template with non-seniors
+                }
                 continue;
             }
             if (!tied.isEmpty()) {
@@ -144,6 +168,9 @@ public final class Scheduler {
             minutes.merge(best.getId(), t.minutes(), Integer::sum);
             daysWorked.computeIfAbsent(best.getId(), k -> new HashSet<>()).add(t.getDayOfWeek());
             placedByStaff.computeIfAbsent(best.getId(), k -> new ArrayList<>()).add(a);
+            if (best.isSenior()) {
+                seniorOnTemplate.put(t.getId(), true);
+            }
         }
 
         int pinnedThisWeek = (int) result.stream().filter(Assignment::isPinned).count();

@@ -19,11 +19,11 @@ Java 21 · Spring Boot 4.0 · Spring Security 7 (session cookie + CSRF) · Sprin
 ## shift-planner
 
 ### How it works
-1. **Staff** — name, max/min hours per week, availability as seven day toggles (Monday-first).
+1. **Staff** — name, **role** (trial / junior / senior / manager — a closed list, never free text), max/min hours per week, availability as seven day toggles (Monday-first).
 2. **Templates** — "Tuesday 09:00–17:00, need 2". Recurring weekly. A template whose end is **not after** its start crosses midnight: "22:00–02:00" is one 4-hour shift that starts on that weekday and finishes the next day (ADR-0009).
 3. **Week** — a staff × day grid. Drag a person onto a day, click `+`, or hit **Auto-fill**.
 4. **Auto-fill** keeps anything you pinned 📌 and fills the rest with a greedy most-constrained-first pass: it picks the slot with the fewest eligible people first, then gives each slot to the eligible person with the fewest hours so far (ties break toward people under their minimum). Unfillable slots are reported, not hidden.
-5. **Rules** are re-evaluated on every change: availability, one-shift-per-day, max hours (error), min hours (warning), under/over-staffing per template, and **minimum rest** — less than 10h between the end of one shift and the start of the next for the same person is an error, less than 12h a warning (ADR-0009; constants in `RuleValidator`). The auto-fill treats the error as a hard constraint: it will leave a slot empty rather than schedule a close-until-02:00 followed by an open-at-10:20.
+5. **Rules** are re-evaluated on every change: availability, one-shift-per-day, max hours (error), min hours (warning), under/over-staffing per template, **senior cover** — every staffed shift needs at least one senior or manager on it (error; ADR-0010), and **minimum rest** — less than 10h between the end of one shift and the start of the next for the same person is an error, less than 12h a warning (ADR-0009; constants in `RuleValidator`). The auto-fill treats both errors as hard constraints: the first slot of every template goes to a senior (or the slot is reported unfilled, never filled with juniors), and it will leave a slot empty rather than schedule a close-until-02:00 followed by an open-at-10:20.
 6. **ICS** exports the week (or one person's week) as a calendar file with stable UIDs, so re-importing an updated rota replaces events instead of duplicating them.
 
 ### The scheduler in one paragraph
@@ -55,10 +55,11 @@ Generate a bcrypt hash for `BASE_PASSWORD_HASH`:
 ## Tests
 
 ```bash
-./gradlew test     # 17 unit tests: scheduler spec (10) + rule validator (7), H2, no Docker needed
+./gradlew test     # 39 unit tests: scheduler spec (10), rule validator (7), id-keyed upserts (1),
+                   # overnight + minimum rest (9), roles + senior cover (11). H2, no Docker needed.
 ```
 
-The API itself is exercised by an end-to-end script (`scripts/api-test.js`, Node, no dependencies) against the running container: auth, CSRF rejection, validation, auto-schedule, ICS shape.
+The API itself is exercised by an end-to-end script (`scripts/api-test.js`, Node, no dependencies; 52 checks) against the running container: auth, CSRF rejection, validation, roles, auto-schedule incl. senior cover and rest, ICS shape. It owns its fixtures and clears them, so it is safe to re-run.
 
 ## Layout
 

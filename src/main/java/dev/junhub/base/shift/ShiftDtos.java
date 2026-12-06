@@ -22,10 +22,11 @@ public final class ShiftDtos {
             @NotNull @Min(0) @Max(80) Integer maxHoursPerWeek,
             @NotNull @Min(0) @Max(80) Integer minHoursPerWeek,
             @NotNull @Size(min = 7, max = 7) List<Boolean> availability,
-            Boolean active) {}
+            Boolean active,
+            @NotBlank String role) {}
 
     public record StaffOut(Long id, String name, int maxHoursPerWeek, int minHoursPerWeek,
-                           List<Boolean> availability, boolean active) {}
+                           List<Boolean> availability, boolean active, StaffRole role) {}
 
     public record TemplateIn(
             Long id,

@@ -37,6 +37,7 @@ class OvernightAndRestTest {
         for (int d : days) avail.set(d, true);
         s.setAvailability(avail);
         s.setActive(true);
+        s.setRole(StaffRole.SENIOR); // R7 (ADR-0010) is tested in SeniorCoverTest; here everyone qualifies
         return s;
     }
 

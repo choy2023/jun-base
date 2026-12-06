@@ -118,6 +118,33 @@ public final class RuleValidator {
 
 
 
+        // R7 — senior cover (ADR-0010). Only for templates that have at least one assignment: an empty slot
+        // is R5's problem, and reporting both would be noise.
+        Map<Long, Boolean> hasSenior = new HashMap<>();
+        for (Assignment a : assignments) {
+            if (a.getStaff().isSenior()) {
+                hasSenior.put(a.getTemplate().getId(), true);
+            }
+        }
+        for (ShiftTemplate t : templates) {
+            if (!t.isActive()) {
+                continue;
+            }
+            int have = perTemplate.getOrDefault(t.getId(), 0);
+            if (have > 0 && !hasSenior.getOrDefault(t.getId(), false)) {
+                Map<String, Object> d = new java.util.LinkedHashMap<>();
+                d.put("day", t.getDayOfWeek());
+                d.put("label", t.getLabel() == null ? "" : t.getLabel());
+                d.put("startTime", t.getStartTime().toString());
+                d.put("endTime", t.getEndTime().toString());
+                d.put("overnight", t.endsNextDay());
+                d.put("have", have);
+                out.add(Violation.of("R7_NO_SENIOR", Severity.ERROR,
+                        String.format("%s %s has %d staffed but no senior", weekday(t.getDayOfWeek()), label(t), have),
+                        null, t.getId(), null, d));
+            }
+        }
+
         // R5
         for (ShiftTemplate t : templates) {
             int need = t.getHeadcount();

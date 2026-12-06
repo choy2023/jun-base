@@ -29,6 +29,7 @@ class SchedulerTest {
             av.add(i < availability.length ? availability[i] : true);
         }
         s.setAvailability(av);
+        s.setRole(StaffRole.SENIOR); // R7 (ADR-0010) is covered in SeniorCoverTest; here everyone qualifies
         return s;
     }
 

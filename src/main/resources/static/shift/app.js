@@ -123,12 +123,24 @@ function wire() {
     e.preventDefault();
     const name = $("#staff-name").value.trim(); if (!name) return;
     const days = $$("#staff-days input").map((i) => i.checked);
-    const s = { name, maxHoursPerWeek: +$("#staff-max").value || 40, minHoursPerWeek: +$("#staff-min").value || 0, availability: days, active: true };
+    // role is a closed set (ADR-0010) — a <select>, never free text. Default TRIAL: a forgotten dropdown
+    // must not silently make a new hire into a senior.
+    const s = { name, maxHoursPerWeek: +$("#staff-max").value || 40, minHoursPerWeek: +$("#staff-min").value || 0, availability: days, active: true, role: $("#staff-role").value || "TRIAL" };
     try {
       S.staff = await api("PUT", "/api/shift/staff", [...S.staff.map(toStaffIn), s]);
       $("#staff-form").reset(); renderStaffDays(); renderStaff(); toast(t("staff.added", { name }, `Added ${name}.`));
       loadWeek(); // availability changed → re-validate
     } catch (err) { toast(err.message, false); }
+  });
+  $("#staff-list").addEventListener("change", async (e) => {
+    const sel = e.target.closest("select[data-act=role]"); if (!sel) return;
+    const s = S.staff.find((x) => x.id === +sel.dataset.id); if (!s) return;
+    const prev = s.role; s.role = sel.value;
+    try {
+      S.staff = await api("PUT", "/api/shift/staff", S.staff.map(toStaffIn));
+      renderStaff(); loadWeek(); // role feeds R7 → re-validate
+      toast(t("staff.roleChanged", { name: s.name, role: t("role." + s.role, null, s.role) }, `${s.name} → ${s.role}`));
+    } catch (err) { s.role = prev; sel.value = prev; toast(err.message, false); }
   });
   $("#staff-list").addEventListener("click", async (e) => {
     const btn = e.target.closest("button[data-act]"); if (!btn) return;
@@ -242,7 +254,12 @@ async function loadWeek() { try { S.week = await API.week(S.weekDate); renderWee
 function renderAll() { renderStaff(); renderTemplates(); renderWeek(); }
 
 // ------------------------------------------------------------------ shapes
-const toStaffIn = (s) => ({ id: s.id ?? null, name: s.name, maxHoursPerWeek: s.maxHoursPerWeek, minHoursPerWeek: s.minHoursPerWeek, availability: s.availability, active: s.active });
+const toStaffIn = (s) => ({ id: s.id ?? null, name: s.name, maxHoursPerWeek: s.maxHoursPerWeek, minHoursPerWeek: s.minHoursPerWeek, availability: s.availability, active: s.active, role: s.role || "JUNIOR" });
+const ROLES = ["TRIAL", "JUNIOR", "SENIOR", "MANAGER"];
+function roleBadge(role) {
+  const senior = role === "SENIOR" || role === "MANAGER";
+  return `<span class="role ${role.toLowerCase()}">${esc(t("role." + role, null, role.charAt(0) + role.slice(1).toLowerCase()))}</span>${senior ? ' <span class="senior-mark" title="' + esc(t("role.seniorMark", null, "counts as senior cover")) + '">★</span>' : ""}`;
+}
 const toTplIn = (x) => ({ id: x.id ?? null, dayOfWeek: x.dayOfWeek, startTime: x.startTime, endTime: x.endTime, headcount: x.headcount, label: x.label, active: x.active });
 const toAsgIn = (a) => ({ staffId: a.staffId, templateId: a.templateId, pinned: a.pinned });
 
@@ -258,6 +275,9 @@ function renderStaff() {
     <div class="item ${s.active ? "" : "inactive"}" data-id="${s.id}">
       <div class="item-main">
         <b>${esc(s.name)}</b>
+        <select class="role-pick ${s.role === "SENIOR" || s.role === "MANAGER" ? "is-senior" : ""}" data-act="role" data-id="${s.id}" title="${esc(t("staff.role", null, "Role"))}" aria-label="${esc(t("staff.role", null, "Role"))}">
+          ${ROLES.map((r) => `<option value="${r}" ${r === s.role ? "selected" : ""}>${esc(t("role." + r, null, r))}${r === "SENIOR" || r === "MANAGER" ? " ★" : ""}</option>`).join("")}
+        </select>
         <span class="muted small">${s.maxHoursPerWeek}h ${s.minHoursPerWeek ? `· min ${s.minHoursPerWeek}h` : ""}</span>
         <span class="avail">${DAY.map((d, i) => `<i class="${s.availability[i] ? "on" : ""}" title="${d}">${d[0]}</i>`).join("")}</span>
       </div>
@@ -331,6 +351,7 @@ function renderWeek() {
       case "R4_MIN_HOURS":    return t("viol.r4", { who, hours: d.hours.toFixed(1), min: d.limit }, `${who}: ${d.hours.toFixed(1)}h below min ${d.limit}h`);
       case "R5_UNDERSTAFFED": return t("viol.r5u", { day: dayNames()[d.day], range: tRangeOf(d.startTime, d.endTime), label: d.label, need: d.need, have: d.have }, `${dayNames()[d.day]} ${d.label} needs ${d.need}, has ${d.have}`);
       case "R5_OVERSTAFFED":  return t("viol.r5o", { day: dayNames()[d.day], range: tRangeOf(d.startTime, d.endTime), label: d.label, need: d.need, have: d.have }, `${dayNames()[d.day]} ${d.label} needs ${d.need}, has ${d.have}`);
+      case "R7_NO_SENIOR":     return t("viol.r7", { day: dayNames()[d.day], range: tRangeOf(d.startTime, d.endTime), label: d.label, have: d.have }, `${dayNames()[d.day]} ${d.label} has ${d.have} staffed but no senior`);
       case "R6_REST":
       case "R6_REST_SHORT":   return t("viol.r6", { who, gap: gapText(d.gapMinutes), fromDay: dayNames()[d.fromDay], fromTime: d.fromTime.slice(0, 5), toDay: dayNames()[d.toDay], toTime: d.toTime.slice(0, 5) },
                                          `${who}: only ${gapText(d.gapMinutes)} between ${dayNames()[d.fromDay]} ${d.fromTime.slice(0, 5)} and ${dayNames()[d.toDay]} ${d.toTime.slice(0, 5)}`);
