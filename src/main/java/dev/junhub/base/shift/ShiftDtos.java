@@ -57,4 +57,17 @@ public final class ShiftDtos {
 
     public record WeekView(LocalDate weekStart, List<AssignmentOut> assignments, List<RuleValidator.Violation> violations,
                            int requiredSlots, int filledSlots, List<DayNoteOut> dayNotes) {}
+
+    /**
+     * Month view (ADR-0013): read-only summary over the Mondays that touch the month. Violations are
+     * deliberately absent — they are a week-level concern and the week view owns them.
+     */
+    public record MonthStaff(Long staffId, String name, String role, int minutes, int shifts) {}
+
+    /** One assignment flattened onto a calendar date — the month grid needs the date, not the week offset. */
+    public record MonthAssignment(Long id, LocalDate date, Long staffId, String staffName, int minutes, String label,
+                                  LocalTime startTime, LocalTime endTime, boolean pinned) {}
+
+    public record MonthView(LocalDate month, List<LocalDate> weeks, List<MonthAssignment> assignments,
+                           List<DayNoteOut> dayNotes, List<MonthStaff> staff, int totalMinutes) {}
 }

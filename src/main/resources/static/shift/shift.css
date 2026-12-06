@@ -149,3 +149,35 @@ body.readonly .wg-cell { cursor: default; }
 .inline-login input { width: 180px; margin: 0; }
 .inline-login .status { margin: 0; }
 .empty-slot { color: var(--text-dim); opacity: .45; font-size: 16px; line-height: 1; }
+
+/* ---- view toggle + month view (ADR-0013) ---- */
+.seg { display: inline-flex; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; margin-left: 8px; vertical-align: middle; }
+.seg-btn { background: transparent; color: var(--text-dim); border: 0; padding: 5px 12px; font-size: 13px; cursor: pointer; }
+.seg-btn.active { background: var(--accent); color: #fff; }
+/* Month mode: the calendar needs the full width, so the staff/template sidebar drops below it (ADR-0013). */
+body.month-mode .grid-main { grid-template-columns: 1fr; }
+body.month-mode .side { order: 2; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); }
+body.month-mode .main-col { order: 1; }
+.week-nav { flex-wrap: wrap; }
+.week-nav .btn, .seg-btn { white-space: nowrap; }
+#month-wrap { display: grid; grid-template-columns: 1fr 260px; gap: 18px; margin-top: 12px; align-items: start; }
+#month-wrap[hidden] { display: none; }
+.month-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 1px; background: var(--border); border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
+.mo-head > div { background: var(--bg-card); color: var(--text-dim); font-size: 11px; text-transform: uppercase; letter-spacing: .04em; padding: 6px 8px; }
+.mo-cell { background: var(--bg-card); min-height: 92px; padding: 6px 7px; font-size: 12px; display: flex; flex-direction: column; gap: 3px; }
+.mo-cell.out { opacity: .45; }
+.mo-cell.closed { background: repeating-linear-gradient(135deg, transparent 0 8px, var(--border) 8px 9px); }
+.mo-date { color: var(--text-dim); font-size: 11px; display: flex; align-items: center; gap: 6px; }
+.mo-flag { font-size: 10px; padding: 0 5px; border-radius: 999px; border: 1px solid var(--accent); color: var(--accent); }
+.mo-flag.closed { border-color: var(--warn); color: var(--warn); }
+.mo-shift { display: block; background: color-mix(in srgb, var(--accent) 16%, var(--bg)); border: 1px solid color-mix(in srgb, var(--accent) 45%, var(--border)); border-radius: 5px; padding: 2px 6px; line-height: 1.3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mo-shift i { color: var(--text-dim); font-style: normal; font-size: 11px; }
+.mo-shift.pin { border-style: dashed; }
+.mo-note { font-size: 10.5px; line-height: 1.2; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.month-side h3 { margin: 0 0 8px; font-size: 14px; }
+.month-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.month-table th { text-align: right; color: var(--text-dim); font-weight: 500; font-size: 11px; padding: 2px 4px; }
+.month-table td { padding: 5px 4px; border-top: 1px solid var(--border); text-align: right; font-variant-numeric: tabular-nums; }
+.month-table td:first-child { text-align: left; }
+.month-table tfoot td { font-weight: 600; border-top: 2px solid var(--border); }
+@media (max-width: 900px) { #month-wrap { grid-template-columns: 1fr; } .mo-cell { min-height: 64px; padding: 4px; } .mo-shift i { display: none; } }

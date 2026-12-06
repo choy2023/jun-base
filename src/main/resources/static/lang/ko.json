@@ -95,5 +95,12 @@
   "login.loggedOut": "로그아웃 — 읽기 전용.",
   "landing.liveTitle": "라이브 — 이번 주 시프트표",
   "landing.openFull": "플래너 열기 →",
-  "landing.liveNote": "로그인 없이 볼 수 있어요(ADR-0012). 운영 인스턴스의 데모 데이터입니다."
+  "landing.liveNote": "로그인 없이 볼 수 있어요(ADR-0012). 운영 인스턴스의 데모 데이터입니다.",
+  "week.viewWeek": "주",
+  "week.viewMonth": "월",
+  "month.perStaff": "직원별 합계",
+  "month.hours": "시간",
+  "month.shifts": "횟수",
+  "month.total": "합계",
+  "month.title": "{y}년 {m}월"
 }

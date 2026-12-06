@@ -18,3 +18,4 @@ Format: **Context → Options → Decision → Consequences**. Each file is ~30 
 | [0010](0010-staff-roles-and-senior-coverage.md) | Staff roles are an enum; a senior must be on site for every shift | Accepted |
 | [0011](0011-day-notes-and-closed-days.md) | Day notes: a date can be closed, and the roster respects it | Accepted |
 | [0012](0012-public-read-manager-write.md) | Viewing is public; writing is manager-only | Accepted |
+| [0013](0013-month-view-read-only-summary.md) | Month view: a read-only summary over the Mondays that touch the month | Accepted |

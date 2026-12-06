@@ -35,6 +35,8 @@ async function call(method, path, body, { raw = false } = {}) {
   c("unauthenticated GET /api/shift/week → 200", r.status === 200, r.status);
   r = await call("GET", "/api/shift/ics?weekStart=2026-12-07", undefined, { raw: true });
   c("unauthenticated GET /api/shift/ics → 200 text/calendar", r.status === 200 && /text\/calendar/.test(r.headers.get("content-type") || ""), r.status);
+  r = await call("GET", "/api/shift/month?month=2026-12");
+  c("unauthenticated GET /api/shift/month → 200", r.status === 200, r.status);
   r = await call("GET", "/api/shift/staff");
   r = await call("GET", "/api/auth/me");
   c("/me → authenticated=false", r.json.authenticated === false);
@@ -207,6 +209,33 @@ async function call(method, path, body, { raw = false } = {}) {
   c("after DELETE: Friday required again, assignments NOT resurrected", r.json.requiredSlots === 3 && r.json.assignments.filter((a) => a.templateId === friT.id).length === 0, r.json.requiredSlots);
   r = await call("DELETE", `/api/shift/day-notes?day=2026-12-07`);
   await call("PUT", `/api/shift/week?weekStart=${week}`, []);
+  await call("PUT", "/api/shift/templates", []);
+
+  console.log("=== month view (ADR-0013) ===");
+  // The day-notes block cleared the templates; make a fresh 5h Monday template so two weeks can carry one shift each.
+  r = await call("PUT", "/api/shift/templates", [
+    { id: null, dayOfWeek: 0, startTime: "17:00:00", endTime: "22:00:00", headcount: 1, label: "Mon", active: true },
+  ]);
+  const monT2 = r.json[0];
+  r = await call("PUT", `/api/shift/week?weekStart=2026-12-07`, [{ staffId: alice.id, templateId: monT2.id, pinned: true }]);
+  c("month setup: Mon 12/7 pinned for Alice", r.status === 200 && r.json.assignments.length === 1, r.status);
+  r = await call("PUT", `/api/shift/week?weekStart=2026-12-14`, [{ staffId: bob.id, templateId: monT2.id, pinned: true }]);
+  c("month setup: Mon 12/14 pinned for Bob", r.status === 200 && r.json.assignments.length === 1, r.status);
+  r = await call("GET", "/api/shift/month?month=2026-12");
+  c("month: 200, covers Dec 2026 with Mondays 11/30 … 12/28", r.status === 200 && r.json.weeks[0] === "2026-11-30" && r.json.weeks.at(-1) === "2026-12-28" && r.json.weeks.length === 5, r.json.weeks);
+  const mA = r.json.assignments;
+  c("month: assignments carry a calendar date (Mon 12/7 and Mon 12/14)", mA.some((a) => a.date === "2026-12-07") && mA.some((a) => a.date === "2026-12-14") && mA.every((a) => a.date.endsWith("07") || a.date.endsWith("14")), mA.map((a) => a.date));
+  c("month: per-staff minutes = 300 per shift, 1 shift each", r.json.staff.find((x) => x.staffId === alice.id)?.minutes === 300 && r.json.staff.find((x) => x.staffId === alice.id)?.shifts === 1, r.json.staff);
+  c("month: total = sum of assignments", r.json.totalMinutes === mA.length * 300, r.json.totalMinutes);
+  c("month: no violations field (week owns them)", !("violations" in r.json));
+  r = await call("GET", "/api/shift/month?month=2027-01");
+  // Jan 1 2027 is a Friday → the grid opens on its Monday, Dec 28 2026 (same rule the unit test pins for Feb 2026).
+  c("month: Jan 2027 is empty but valid (Mondays 12/28 … 1/25)", r.status === 200 && r.json.weeks[0] === "2026-12-28" && r.json.weeks.at(-1) === "2027-01-25" && r.json.assignments.length === 0, r.json.weeks);
+  r = await call("GET", "/api/shift/month?month=2026-12-01");
+  c("month: bad format → 400", r.status === 400, r.status);
+  // (anonymous access to /month is covered in the auth block at the top — same rule as the other GETs)
+  await call("PUT", `/api/shift/week?weekStart=2026-12-07`, []);
+  await call("PUT", `/api/shift/week?weekStart=2026-12-14`, []);
   await call("PUT", "/api/shift/templates", []);
 
   console.log("=== overnight + R6 (ADR-0009) ===");

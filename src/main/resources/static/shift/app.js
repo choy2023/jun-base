@@ -13,6 +13,7 @@ const DAY_KEY = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
 // ------------------------------------------------------------------ state
 const S = {
   staff: [], templates: [], week: null, weekDate: monday(new Date()), canEdit: false,
+  view: "week", monthDate: new Date(), month: null,
   dragStaffId: null, seed: 1,
 };
 function monday(d) {
@@ -61,6 +62,7 @@ const API = {
   auto: (date, seed) => api("POST", `/api/shift/auto?weekStart=${iso(date)}&seed=${seed}`),
   putDayNote: (day, kind, note) => api("PUT", "/api/shift/day-notes", { day, kind, note: note || "" }),
   deleteDayNote: (day) => api("DELETE", `/api/shift/day-notes?day=${day}`),
+  month: (ym) => api("GET", `/api/shift/month?month=${ym}`),
 };
 
 // ------------------------------------------------------------------ helpers
@@ -81,6 +83,8 @@ function tRangePlain(x) {
 }
 function addDays(d, n) { const x = new Date(d); x.setDate(x.getDate() + n); return x; }
 function fmtDayNum(isoDate) { const d = new Date(isoDate + "T00:00"); return `${d.getMonth() + 1}/${d.getDate()}`; }
+function ym(d) { return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`; }
+function fmtDateShort(isoDate) { const d = new Date(isoDate + "T00:00"); return `${d.getMonth() + 1}/${d.getDate()}`; }
 function hhmm(mins) { return `${Math.floor(mins / 60)}h${mins % 60 ? ` ${mins % 60}m` : ""}`; }
 function esc(s) { return String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c])); }
 
@@ -212,10 +216,16 @@ function wire() {
   });
 
   // week
-  $("#week-prev").addEventListener("click", () => shiftWeek(-1));
-  $("#week-next").addEventListener("click", () => shiftWeek(1));
-  $("#week-today").addEventListener("click", () => { S.weekDate = monday(new Date()); loadWeek(); });
+  $("#week-today").addEventListener("click", () => {
+    S.weekDate = monday(new Date()); S.monthDate = new Date();
+    if (S.view === "month") { $("#month-date").value = ym(S.monthDate); loadMonth(); } else { loadWeek(); }
+  });
   $("#week-date").addEventListener("change", () => { const v = $("#week-date").value; if (v) { S.weekDate = monday(new Date(v + "T00:00")); loadWeek(); } });
+  $("#month-date").addEventListener("change", () => { const v = $("#month-date").value; if (v) { S.monthDate = new Date(v + "-01T00:00"); loadMonth(); } });
+  $("#week-prev").addEventListener("click", () => step(-1));
+  $("#week-next").addEventListener("click", () => step(1));
+  $("#view-week").addEventListener("click", () => setView("week"));
+  $("#view-month").addEventListener("click", () => setView("month"));
   $("#btn-auto").addEventListener("click", async () => { try { const r = await API.auto(S.weekDate, S.seed++); S.week = r.week; renderWeek(); toast(t("week.autoDone", { a: r.assigned, u: r.unfilled }, `Placed ${r.assigned}, ${r.unfilled} unfilled.`)); } catch (e) { toast(e.message, false); } });
   $("#btn-reroll").addEventListener("click", async () => { try { const r = await API.auto(S.weekDate, (S.seed = Math.floor(Math.random() * 1e9))); S.week = r.week; renderWeek(); toast(t("week.rerolled", null, "Re-rolled.")); } catch (e) { toast(e.message, false); } });
   $("#btn-clear").addEventListener("click", async () => {
@@ -287,6 +297,57 @@ function wire() {
   });
   $("#week-grid").addEventListener("dragstart", (e) => { const s = e.target.closest("[data-dragstaff]"); if (s) { S.dragStaffId = s.dataset.dragstaff; e.dataTransfer.effectAllowed = "copy"; } });
 }
+function step(d) {
+  if (S.view === "month") {
+    const m = new Date(S.monthDate); m.setMonth(m.getMonth() + d); m.setDate(1); S.monthDate = m;
+    $("#month-date").value = ym(S.monthDate); loadMonth();
+  } else { shiftWeek(d); }
+}
+function setView(v) {
+  if (S.view === v) return; S.view = v;
+  const month = v === "month";
+  $("#view-week").classList.toggle("active", !month); $("#view-month").classList.toggle("active", month);
+  document.body.classList.toggle("month-mode", month);
+  $("#week-date").hidden = month; $("#month-date").hidden = !month;
+  document.querySelector(".week-only").style.display = month ? "none" : "";
+  ["week-summary", "week-notes", "week-grid", "week-violations"].forEach((id) => { $("#" + id).style.display = month ? "none" : ""; });
+  $("#month-wrap").hidden = !month;
+  if (month) { $("#month-date").value = ym(S.monthDate); loadMonth(); }
+}
+async function loadMonth() {
+  try { S.month = await API.month(ym(S.monthDate)); renderMonth(); } catch (e) { toast(e.message, false); }
+}
+
+function renderMonth() {
+  const m = S.month; if (!m) return;
+  $("#week-title").textContent = t("month.title", { y: m.month.slice(0, 4), m: +m.month.slice(5, 7) }, `${m.month.slice(0, 4)}-${m.month.slice(5, 7)}`);
+  const note = {}; for (const n of m.dayNotes) note[n.day] = n;
+  const byDate = {}; for (const a of m.assignments) (byDate[a.date] ||= []).push(a);
+  const grid = $("#month-grid");
+  const first = new Date(m.weeks[0] + "T00:00");
+  const mo = +m.month.slice(5, 7);
+  const cells = [];
+  for (let w = 0; w < m.weeks.length; w++) {
+    for (let dow = 0; dow < 7; dow++) {
+      const dt = addDays(first, w * 7 + dow);
+      const date = iso(dt);
+      const inMonth = dt.getMonth() + 1 === mo;
+      const n = note[date];
+      const closed = n && n.kind === "CLOSED";
+      const todays = byDate[date] || [];
+      cells.push(`<div class="mo-cell ${inMonth ? "" : "out"} ${closed ? "closed" : ""}" data-date="${date}">
+        <div class="mo-date">${dt.getDate()}${n ? ` <span class="mo-flag ${n.kind.toLowerCase()}">${closed ? t("day.closedShort", null, "closed") : "✎"}</span>` : ""}</div>
+        ${todays.map((a) => `<span class="mo-shift${a.pinned ? " pin" : ""}" title="${esc(a.staffName)} ${tRangePlain(a)}">${esc(a.staffName)} <i>${a.startTime.slice(0, 5)}</i></span>`).join("")}
+        ${n && n.kind === "NOTE" && n.note ? `<div class="mo-note muted">${esc(n.note)}</div>` : ""}
+      </div>`);
+    }
+  }
+  grid.innerHTML = `<div class="mo-head">${DAY.map((d, i) => `<div data-i18n="day.${DAY_KEY[i]}">${d}</div>`).join("")}</div>${cells.join("")}`;
+  $("#month-staff").innerHTML = `<thead><tr><th></th><th data-i18n="month.hours">Hours</th><th data-i18n="month.shifts">Shifts</th></tr></thead><tbody>${
+    m.staff.map((s) => `<tr><td><b>${esc(s.name)}</b> <span class="muted small">${esc(s.role)}</span></td><td>${hhmm(s.minutes)}</td><td>${s.shifts}</td></tr>`).join("")
+  }</tbody><tfoot><tr><td data-i18n="month.total">Total</td><td>${hhmm(m.totalMinutes)}</td><td>${m.assignments.length}</td></tr></tfoot>`;
+}
+
 function shiftWeek(d) { S.weekDate = monday(new Date(S.weekDate.getTime() + d * 7 * 864e5)); $("#week-date").value = iso(S.weekDate); loadWeek(); }
 function pickTemplate(dow) {
   const list = S.templates.filter((x) => x.active && x.dayOfWeek === dow);

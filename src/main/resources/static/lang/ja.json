@@ -95,5 +95,12 @@
   "login.loggedOut": "ログアウト — 閲覧のみ。",
   "landing.liveTitle": "ライブ — 今週のシフト",
   "landing.openFull": "プランナーを開く →",
-  "landing.liveNote": "ログインなしで閲覧できます（ADR-0012）。運用インスタンスのデモデータです。"
+  "landing.liveNote": "ログインなしで閲覧できます（ADR-0012）。運用インスタンスのデモデータです。",
+  "week.viewWeek": "週",
+  "week.viewMonth": "月",
+  "month.perStaff": "スタッフ別合計",
+  "month.hours": "時間",
+  "month.shifts": "回数",
+  "month.total": "合計",
+  "month.title": "{y}年{m}月"
 }

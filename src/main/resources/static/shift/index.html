@@ -94,13 +94,18 @@
             <div>
               <h1 id="week-title">Week</h1>
               <div class="week-nav">
-                <button class="btn" id="week-prev" aria-label="Previous week">‹</button>
+                <button class="btn" id="week-prev" aria-label="Previous">‹</button>
                 <input id="week-date" type="date">
-                <button class="btn" id="week-next" aria-label="Next week">›</button>
+                <input id="month-date" type="month" hidden>
+                <button class="btn" id="week-next" aria-label="Next">›</button>
                 <button class="btn" id="week-today" data-i18n="week.today">Today</button>
+                <span class="seg" role="tablist">
+                  <button class="seg-btn active" id="view-week" role="tab" data-i18n="week.viewWeek">Week</button>
+                  <button class="seg-btn" id="view-month" role="tab" data-i18n="week.viewMonth">Month</button>
+                </span>
               </div>
             </div>
-            <div class="row">
+            <div class="row week-only">
               <button class="btn edit-only" id="btn-auto" data-i18n="week.auto">Auto-fill</button>
               <button class="btn edit-only" id="btn-reroll" data-i18n="week.reroll">↻ Re-roll</button>
               <button class="btn" id="btn-ics" data-i18n="week.ics">ICS</button>
@@ -111,6 +116,13 @@
           <div id="week-notes" class="week-notes"></div>
           <div id="week-grid" class="week-grid"></div>
           <div id="week-violations"></div>
+          <div id="month-wrap" hidden>
+            <div id="month-grid" class="month-grid"></div>
+            <div class="month-side">
+              <h3 data-i18n="month.perStaff">Hours per staff</h3>
+              <table id="month-staff" class="month-table"></table>
+            </div>
+          </div>
         </div>
       </section>
     </div>

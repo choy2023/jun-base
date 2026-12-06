@@ -16,9 +16,11 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.DayOfWeek;
 import java.time.LocalDate;
+import java.time.YearMonth;
 import java.time.temporal.TemporalAdjusters;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Random;
@@ -210,6 +212,36 @@ public class ShiftService {
         return new WeekView(weekStart, rows.stream().map(ShiftService::toOut).toList(), v, required, rows.size(), notes);
     }
 
+    /**
+     * Read-only month view: every assignment whose weekStart is one of the Mondays covering {@code month}
+     * (4–6 weeks), plus the day notes in that date range and per-staff totals. No validation here.
+     */
+    @Transactional(readOnly = true)
+    public ShiftDtos.MonthView month(YearMonth ym) {
+        List<LocalDate> weeks = mondaysCovering(ym);
+        LocalDate from = weeks.get(0), to = weeks.get(weeks.size() - 1).plusDays(6);
+        List<Assignment> rows = assignmentRepo.findRestWindow(from, weeks.get(weeks.size() - 1));
+        Map<Long, ShiftDtos.MonthStaff> per = new LinkedHashMap<>();
+        for (Staff s : staffRepo.findByActiveTrueOrderByName()) {
+            per.put(s.getId(), new ShiftDtos.MonthStaff(s.getId(), s.getName(), s.getRole().name(), 0, 0));
+        }
+        int total = 0;
+        for (Assignment a : rows) {
+            ShiftDtos.MonthStaff m = per.get(a.getStaff().getId());
+            int mins = a.getTemplate().minutes();
+            if (m != null) per.put(a.getStaff().getId(), new ShiftDtos.MonthStaff(m.staffId(), m.name(), m.role(), m.minutes() + mins, m.shifts() + 1));
+            total += mins;
+        }
+        List<DayNoteOut> notes = dayNoteRepo.findByDayBetweenOrderByDay(from, to).stream().map(ShiftService::toOut).toList();
+        List<ShiftDtos.MonthAssignment> flat = new ArrayList<>(rows.size());
+        for (Assignment a : rows) {
+            ShiftTemplate t = a.getTemplate();
+            flat.add(new ShiftDtos.MonthAssignment(a.getId(), a.getWeekStart().plusDays(t.getDayOfWeek()),
+                    a.getStaff().getId(), a.getStaff().getName(), t.minutes(), t.getLabel(), t.getStartTime(), t.getEndTime(), a.isPinned()));
+        }
+        return new ShiftDtos.MonthView(ym.atDay(1), weeks, flat, notes, new ArrayList<>(per.values()), total);
+    }
+
     /** Replace the whole week. Rows with pinned=true are kept as pinned; rows with pinned=false are auto rows the client moved by hand → pinned. */
     public WeekView replaceWeek(LocalDate weekStart, List<AssignmentIn> input) {
         LocalDate monday = mondayOf(weekStart);
@@ -255,6 +287,15 @@ public class ShiftService {
     public record AutoResultView(int assigned, int unfilled, List<TemplateOut> unfilledSlots, WeekView week) {}
 
     // ---------------------------------------------------------------- helpers
+
+    /** The Mondays whose weeks intersect {@code ym} — 4 to 6 of them. Pure. */
+    public static List<LocalDate> mondaysCovering(YearMonth ym) {
+        List<LocalDate> weeks = new ArrayList<>();
+        for (LocalDate w = mondayOf(ym.atDay(1)); !w.isAfter(ym.atEndOfMonth()); w = w.plusWeeks(1)) {
+            weeks.add(w);
+        }
+        return weeks;
+    }
 
     public static LocalDate mondayOf(LocalDate d) {
         return d.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY));

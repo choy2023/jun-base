@@ -19,6 +19,7 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.validation.annotation.Validated;
 
 import java.time.LocalDate;
+import java.time.YearMonth;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
 
@@ -76,6 +77,12 @@ public class ShiftController {
     }
 
     // ---- day notes (ADR-0011): CLOSED = no shifts that date; NOTE = open, with a note
+    /** Month view (ADR-0013): ?month=2026-12. Read-only summary; the week view owns violations. */
+    @GetMapping("/month")
+    public ShiftDtos.MonthView month(@RequestParam @DateTimeFormat(pattern = "yyyy-MM") YearMonth month) {
+        return service.month(month);
+    }
+
     @GetMapping("/day-notes")
     public ShiftDtos.DayNotesView dayNotes(@RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
                                            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to) {
