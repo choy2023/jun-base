@@ -7,6 +7,9 @@ import dev.junhub.base.shift.ShiftDtos.TemplateOut;
 import dev.junhub.base.shift.ShiftDtos.TemplateIn;
 import dev.junhub.base.shift.ShiftDtos.AssignmentIn;
 import dev.junhub.base.shift.ShiftDtos.AssignmentOut;
+import dev.junhub.base.shift.ShiftDtos.DayNoteIn;
+import dev.junhub.base.shift.ShiftDtos.DayNoteOut;
+import dev.junhub.base.shift.ShiftDtos.DayNotesResult;
 import dev.junhub.base.shift.ShiftDtos.WeekView;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -27,11 +30,101 @@ public class ShiftService {
     private final StaffRepository staffRepo;
     private final ShiftTemplateRepository templateRepo;
     private final AssignmentRepository assignmentRepo;
+    private final DayNoteRepository dayNoteRepo;
 
-    public ShiftService(StaffRepository staffRepo, ShiftTemplateRepository templateRepo, AssignmentRepository assignmentRepo) {
+    public ShiftService(StaffRepository staffRepo, ShiftTemplateRepository templateRepo, AssignmentRepository assignmentRepo,
+                        DayNoteRepository dayNoteRepo) {
         this.staffRepo = staffRepo;
         this.templateRepo = templateRepo;
         this.assignmentRepo = assignmentRepo;
+        this.dayNoteRepo = dayNoteRepo;
+    }
+
+    // ---------------------------------------------------------------- day notes (ADR-0011)
+
+    /**
+     * The templates that actually apply to the week starting at {@code weekStart}: active, minus any whose
+     * weekday falls on a CLOSED date **inside that week**. Pure — same inputs → same list — which is what keeps
+     * R5 and the scheduler in agreement. Dates outside the week are ignored, so the function is safe even if a
+     * caller hands it a broader set.
+     */
+    static List<ShiftTemplate> effectiveTemplates(List<ShiftTemplate> active, LocalDate weekStart, java.util.Set<LocalDate> closedDates) {
+        if (closedDates.isEmpty()) {
+            return active;
+        }
+        List<ShiftTemplate> out = new ArrayList<>(active.size());
+        for (ShiftTemplate t : active) {
+            LocalDate shiftDate = weekStart.plusDays(t.getDayOfWeek()); // dayOfWeek is 0..6 (CHECK), so always inside the week
+            if (!closedDates.contains(shiftDate)) {
+                out.add(t);
+            }
+        }
+        return out;
+    }
+
+    private java.util.Set<LocalDate> closedDatesIn(LocalDate weekStart) {
+        java.util.Set<LocalDate> out = new java.util.HashSet<>();
+        for (DayNote n : dayNoteRepo.findByDayBetweenOrderByDay(weekStart, weekStart.plusDays(6))) {
+            if (n.getKind() == DayNote.Kind.CLOSED) {
+                out.add(n.getDay());
+            }
+        }
+        return out;
+    }
+
+    @Transactional(readOnly = true)
+    public List<DayNoteOut> dayNotes(LocalDate from, LocalDate to) {
+        return dayNoteRepo.findByDayBetweenOrderByDay(from, to).stream().map(ShiftService::toOut).toList();
+    }
+
+    /**
+     * Upsert one note (one row per date). Closing a day that already has assignments removes them in the same
+     * transaction, so the week view never shows shifts on a day the shop is shut. Removing a note does not
+     * resurrect them (ADR-0011).
+     */
+    public DayNotesResult putDayNote(DayNoteIn in) {
+        DayNote.Kind kind;
+        try {
+            kind = DayNote.Kind.valueOf(in.kind().trim().toUpperCase());
+        } catch (IllegalArgumentException e) {
+            throw new IllegalArgumentException("kind must be CLOSED or NOTE");
+        }
+        DayNote n = dayNoteRepo.findById(in.day()).orElseGet(DayNote::new);
+        n.setDay(in.day());
+        n.setKind(kind);
+        n.setNote(in.note() == null ? "" : in.note().trim());
+        dayNoteRepo.save(n);
+
+        int removed = 0;
+        if (kind == DayNote.Kind.CLOSED) {
+            LocalDate monday = mondayOf(in.day());
+            int dow = in.day().getDayOfWeek().getValue() - 1;
+            List<Assignment> rows = new ArrayList<>();
+            for (Assignment a : assignmentRepo.findAllForWeek(monday)) {
+                if (a.getTemplate().getDayOfWeek() == dow) {
+                    rows.add(a);
+                }
+            }
+            if (!rows.isEmpty()) {
+                assignmentRepo.deleteAll(rows);
+                assignmentRepo.flush();
+                removed = rows.size();
+            }
+        }
+        return new DayNotesResult(dayNotes(in.day().minusDays(31), in.day().plusDays(31)), removed);
+    }
+
+    @Transactional(readOnly = true)
+    public List<DayNoteOut> allDayNotes() {
+        return dayNoteRepo.findAllByOrderByDay().stream().map(ShiftService::toOut).toList();
+    }
+
+    public void deleteDayNote(LocalDate day) {
+        dayNoteRepo.deleteById(day);
+    }
+
+    static DayNoteOut toOut(DayNote n) {
+        return new DayNoteOut(n.getDay(), n.getKind().name(), n.getNote());
     }
 
     // ---------------------------------------------------------------- staff
@@ -104,7 +197,7 @@ public class ShiftService {
     public WeekView week(LocalDate anyDate) {
         LocalDate weekStart = mondayOf(anyDate);
         List<Assignment> rows = assignmentRepo.findAllForWeek(weekStart);
-        List<ShiftTemplate> active = templateRepo.findByActiveTrueOrderByDayOfWeekAscStartTimeAsc();
+        List<ShiftTemplate> active = effectiveTemplates(templateRepo.findByActiveTrueOrderByDayOfWeekAscStartTimeAsc(), weekStart, closedDatesIn(weekStart));
         Map<Long, Staff> staffById = new HashMap<>();
         for (Assignment a : rows) {
             staffById.put(a.getStaff().getId(), a.getStaff());
@@ -113,7 +206,8 @@ public class ShiftService {
         List<Assignment> restWindow = assignmentRepo.findRestWindow(weekStart.minusWeeks(1), weekStart.plusWeeks(1));
         List<RuleValidator.Violation> v = RuleValidator.validate(weekStart, active, restWindow, staffById);
         int required = active.stream().mapToInt(ShiftTemplate::getHeadcount).sum();
-        return new WeekView(weekStart, rows.stream().map(ShiftService::toOut).toList(), v, required, rows.size());
+        List<DayNoteOut> notes = dayNoteRepo.findByDayBetweenOrderByDay(weekStart, weekStart.plusDays(6)).stream().map(ShiftService::toOut).toList();
+        return new WeekView(weekStart, rows.stream().map(ShiftService::toOut).toList(), v, required, rows.size(), notes);
     }
 
     /** Replace the whole week. Rows with pinned=true are kept as pinned; rows with pinned=false are auto rows the client moved by hand → pinned. */
@@ -124,6 +218,10 @@ public class ShiftService {
         for (AssignmentIn in : input) {
             Staff s = staffRepo.findById(in.staffId()).orElseThrow(() -> new EntityNotFoundException("staff " + in.staffId()));
             ShiftTemplate t = templateRepo.findById(in.templateId()).orElseThrow(() -> new EntityNotFoundException("template " + in.templateId()));
+            LocalDate shiftDate = monday.plusDays(t.getDayOfWeek());
+            if (closedDatesIn(monday).contains(shiftDate)) {
+                throw new IllegalArgumentException(shiftDate + " is closed");
+            }
             Assignment a = new Assignment();
             a.setWeekStart(monday);
             a.setStaff(s);
@@ -138,7 +236,7 @@ public class ShiftService {
     public AutoResultView auto(LocalDate weekStart, long seed) {
         LocalDate monday = mondayOf(weekStart);
         List<Assignment> existing = assignmentRepo.findRestWindow(monday.minusWeeks(1), monday.plusWeeks(1));
-        List<ShiftTemplate> active = templateRepo.findByActiveTrueOrderByDayOfWeekAscStartTimeAsc();
+        List<ShiftTemplate> active = effectiveTemplates(templateRepo.findByActiveTrueOrderByDayOfWeekAscStartTimeAsc(), monday, closedDatesIn(monday));
         List<Staff> staff = staffRepo.findByActiveTrueOrderByName();
 
         Scheduler.Result r = Scheduler.schedule(monday, active, staff, existing, new Random(seed));

@@ -45,6 +45,16 @@ public final class ShiftDtos {
     public record AssignmentOut(Long id, Long staffId, String staffName, Long templateId, int dayOfWeek,
                                 LocalTime startTime, LocalTime endTime, int minutes, String label, boolean pinned) {}
 
+    /** A one-off date note (ADR-0011). kind = CLOSED | NOTE. */
+    public record DayNoteOut(LocalDate day, String kind, String note) {}
+
+    public record DayNoteIn(@NotNull LocalDate day, @NotBlank String kind, @Size(max = 200) String note) {}
+
+    public record DayNotesView(List<DayNoteOut> notes) {}
+
+    /** Response of PUT day-notes: what was saved, and how many assignments a CLOSED day removed. */
+    public record DayNotesResult(List<DayNoteOut> notes, int removedAssignments) {}
+
     public record WeekView(LocalDate weekStart, List<AssignmentOut> assignments, List<RuleValidator.Violation> violations,
-                           int requiredSlots, int filledSlots) {}
+                           int requiredSlots, int filledSlots, List<DayNoteOut> dayNotes) {}
 }

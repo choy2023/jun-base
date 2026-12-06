@@ -5,6 +5,9 @@ import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -70,6 +73,25 @@ public class ShiftController {
     public ShiftService.AutoResultView auto(@RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate weekStart,
                                             @RequestParam(defaultValue = "0") long seed) {
         return service.auto(weekStart, seed);
+    }
+
+    // ---- day notes (ADR-0011): CLOSED = no shifts that date; NOTE = open, with a note
+    @GetMapping("/day-notes")
+    public ShiftDtos.DayNotesView dayNotes(@RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+                                           @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to) {
+        return new ShiftDtos.DayNotesView(service.dayNotes(from, to));
+    }
+
+    /** Upsert one date. Closing a day that has assignments removes them and reports the count. */
+    @PutMapping("/day-notes")
+    public ShiftDtos.DayNotesResult putDayNote(@RequestBody @Valid ShiftDtos.DayNoteIn in) {
+        return service.putDayNote(in);
+    }
+
+    @DeleteMapping("/day-notes")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void deleteDayNote(@RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate day) {
+        service.deleteDayNote(day);
     }
 
     // ---- ICS
