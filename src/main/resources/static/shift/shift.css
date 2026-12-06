@@ -113,3 +113,26 @@ header.top { flex-wrap: wrap; gap: 10px; }
 .role-pick { font-size: 11.5px; padding: 2px 4px; margin-left: 6px; max-width: 110px; vertical-align: middle; border-radius: 999px; }
 .role-pick.is-senior { border-color: var(--accent); color: var(--accent); font-weight: 600; }
 #staff-form select { width: 100%; }
+
+/* ---- day notes (ADR-0011) ---- */
+.wg-day { display: flex; flex-direction: column; align-items: center; gap: 1px; cursor: pointer; user-select: none; }
+.wg-day:hover { color: var(--text); }
+.wg-date { color: var(--text-dim); font-size: 10.5px; font-weight: 400; }
+.wg-day.closed { color: var(--warn); }
+.wg-day.noted { color: var(--accent); }
+.wg-note { font-size: 10px; line-height: 1; }
+.wg-cell.closed { background: repeating-linear-gradient(135deg, transparent 0 6px, var(--border) 6px 7px); }
+.closed-x { color: var(--text-dim); font-size: 12px; opacity: .6; }
+.week-notes { display: flex; flex-wrap: wrap; gap: 6px 10px; margin: 4px 0 8px; font-size: 12.5px; }
+.day-note { border: 1px solid var(--border); border-radius: 999px; padding: 2px 9px; }
+.day-note.closed { color: var(--warn); border-color: var(--warn); }
+.day-note.noted { color: var(--accent); border-color: var(--accent); }
+#day-dialog { border: 1px solid var(--border); border-radius: 10px; background: var(--bg-card); color: var(--text); padding: 18px 20px; width: min(440px, 92vw); }
+#day-dialog::backdrop { background: rgba(0,0,0,.5); }
+#day-dialog h3 { margin: 0 0 6px; }
+#day-dialog .row.end { justify-content: flex-end; margin-top: 6px; }
+#day-dialog label { display: flex; align-items: center; gap: 8px; font-size: 14px; white-space: nowrap; }
+#day-dialog .day-kinds { flex-direction: column; align-items: flex-start; gap: 6px; }
+#day-dialog input[type=radio] { margin: 0; }
+#day-dialog > form > label { display: flex; flex-direction: column; align-items: stretch; gap: 4px; }
+#day-dialog > form > label input { width: 100%; }

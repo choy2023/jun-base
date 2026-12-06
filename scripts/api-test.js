@@ -157,6 +157,51 @@ async function call(method, path, body, { raw = false } = {}) {
   bob = r.json.find((x) => x.name === "Bob");
   await call("PUT", "/api/shift/templates", []);
 
+  console.log("=== day notes (ADR-0011) ===");
+  // week = 2026-12-07 → Friday 2026-12-11. Close it: Friday's template must vanish from R5 and the scheduler.
+  const fri = "2026-12-11";
+  r = await call("PUT", "/api/shift/templates", [
+    { id: null, dayOfWeek: 0, startTime: "17:00:00", endTime: "22:00:00", headcount: 1, label: "Mon", active: true },
+    { id: null, dayOfWeek: 4, startTime: "17:00:00", endTime: "22:00:00", headcount: 2, label: "Fri", active: true },
+  ]);
+  const [monT, friT] = r.json;
+  await call("PUT", `/api/shift/week?weekStart=${week}`, []);
+  r = await call("POST", `/api/shift/auto?weekStart=${week}&seed=1`);
+  c("before closing: required = 3 (Mon 1 + Fri 2)", r.json.week.requiredSlots === 3, r.json.week.requiredSlots);
+  c("before closing: Friday has 2 assignments", r.json.week.assignments.filter((a) => a.templateId === friT.id).length === 2);
+
+  r = await call("PUT", "/api/shift/day-notes", { day: fri, kind: "CLOSED", note: "Christmas do" });
+  c("CLOSED: 200 + reports removed assignments", r.status === 200 && r.json.removedAssignments === 2, r.json);
+  r = await call("GET", `/api/shift/week?date=${week}`);
+  c("CLOSED: Friday assignments gone", r.json.assignments.length === 1 && r.json.assignments[0].templateId === monT.id, r.json.assignments.map((a) => a.templateId));
+  c("CLOSED: required drops to 1, no R5 for Friday", r.json.requiredSlots === 1 && !r.json.violations.some((v) => v.code === "R5_UNDERSTAFFED"), { req: r.json.requiredSlots, v: r.json.violations.map((x) => x.code) });
+  c("CLOSED: week view carries the note", r.json.dayNotes.length === 1 && r.json.dayNotes[0].day === fri && r.json.dayNotes[0].kind === "CLOSED" && r.json.dayNotes[0].note === "Christmas do");
+  r = await call("PUT", `/api/shift/week?weekStart=${week}`, [{ staffId: alice.id, templateId: friT.id, pinned: true }]);
+  c("hand-placing on a closed day → 400 'is closed'", r.status === 400 && /closed/.test(JSON.stringify(r.json)), r.json);
+  await call("PUT", `/api/shift/week?weekStart=${week}`, []);
+  r = await call("POST", `/api/shift/auto?weekStart=${week}&seed=1`);
+  c("auto: nothing placed on the closed day", r.json.week.assignments.every((a) => a.templateId !== friT.id) && r.json.unfilled === 0);
+  // a different week is untouched
+  r = await call("GET", `/api/shift/week?date=2026-12-14`);
+  c("next week: Friday template still required", r.json.requiredSlots === 3 && r.json.dayNotes.length === 0, r.json.requiredSlots);
+  // NOTE kind: templates intact, nothing removed, text lands in ICS DESCRIPTION for that day's events
+  r = await call("PUT", "/api/shift/day-notes", { day: "2026-12-07", kind: "NOTE", note: "Stocktake Monday" });
+  c("NOTE: 200, removes nothing", r.status === 200 && r.json.removedAssignments === 0, r.json);
+  await call("PUT", `/api/shift/week?weekStart=${week}`, [{ staffId: alice.id, templateId: monT.id, pinned: true }]);
+  const icsNote = await (await call("GET", `/api/shift/ics?weekStart=${week}`, undefined, { raw: true })).text();
+  c("NOTE: text appears in ICS DESCRIPTION", icsNote.includes("Stocktake Monday"), icsNote.match(/DESCRIPTION[^\r]*/)?.[0]);
+  r = await call("GET", `/api/shift/week?date=${week}`);
+  c("NOTE: required still counts Monday (open as usual)", r.json.requiredSlots === 1, r.json.requiredSlots);
+  r = await call("PUT", "/api/shift/day-notes", { day: fri, kind: "WEIRD", note: "" });
+  c("unknown kind → 400", r.status === 400, r.status);
+  r = await call("DELETE", `/api/shift/day-notes?day=${fri}`);
+  c("DELETE → 204", r.status === 204, r.status);
+  r = await call("GET", `/api/shift/week?date=${week}`);
+  c("after DELETE: Friday required again, assignments NOT resurrected", r.json.requiredSlots === 3 && r.json.assignments.filter((a) => a.templateId === friT.id).length === 0, r.json.requiredSlots);
+  r = await call("DELETE", `/api/shift/day-notes?day=2026-12-07`);
+  await call("PUT", `/api/shift/week?weekStart=${week}`, []);
+  await call("PUT", "/api/shift/templates", []);
+
   console.log("=== overnight + R6 (ADR-0009) ===");
   // The shop's real pattern: close Sun 22:00→02:00, open Mon 10:20. Only 8h20m of rest → R6_REST error.
   const closeTpl = { id: null, dayOfWeek: 6, startTime: "22:00:00", endTime: "02:00:00", headcount: 1, label: "Close", active: true };

@@ -72,5 +72,21 @@
   "role.SENIOR": "シニア",
   "role.MANAGER": "マネージャー",
   "role.seniorMark": "シニア扱い（常駐ルールの対象）",
-  "viol.r7": "{day} {label}（{range}）{have}人配置・シニア/マネージャーなし"
+  "viol.r7": "{day} {label}（{range}）{have}人配置・シニア/マネージャーなし",
+  "day.closed": "休業",
+  "day.closedShort": "休業",
+  "day.closedHint": "休業 — シフトなし",
+  "day.clickToNote": "クリック: 休業/メモ",
+  "day.dialogLead": "休業 = その日のシフトなし（既存の配置は削除）。メモ = 通常営業 + メモ。",
+  "day.kindOpen": "営業 — 通常テンプレート",
+  "day.kindClosed": "休業",
+  "day.kindNote": "営業 + メモ",
+  "day.noteLabel": "メモ",
+  "day.notePh": "例: クリスマス、棚卸し",
+  "day.cancel": "キャンセル",
+  "day.save": "保存",
+  "day.confirmClose": "{date} を休業にする？その日のシフト {n} 件が削除されます。",
+  "day.reopened": "通常テンプレートに戻しました。",
+  "day.closedRemoved": "休業 — シフト {n} 件を削除。",
+  "day.saved": "保存しました。"
 }

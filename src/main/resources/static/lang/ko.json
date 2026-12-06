@@ -72,5 +72,21 @@
   "role.SENIOR": "사수",
   "role.MANAGER": "매니저",
   "role.seniorMark": "사수 역할 (상주 규칙에 포함)",
-  "viol.r7": "{day} {label} ({range}) {have}명 배치됨 — 사수/매니저 없음"
+  "viol.r7": "{day} {label} ({range}) {have}명 배치됨 — 사수/매니저 없음",
+  "day.closed": "휴무",
+  "day.closedShort": "휴무",
+  "day.closedHint": "휴무 — 시프트 없음",
+  "day.clickToNote": "클릭: 휴무/메모",
+  "day.dialogLead": "휴무 = 그날 시프트 없음(기존 배치는 삭제됨). 메모 = 정상 영업 + 메모.",
+  "day.kindOpen": "영업 — 정상 템플릿",
+  "day.kindClosed": "휴무",
+  "day.kindNote": "영업 + 메모",
+  "day.noteLabel": "메모",
+  "day.notePh": "예: 크리스마스, 재고조사",
+  "day.cancel": "취소",
+  "day.save": "저장",
+  "day.confirmClose": "{date} 휴무로 둘까? 그날 시프트 {n}개가 삭제돼.",
+  "day.reopened": "정상 템플릿으로 복귀.",
+  "day.closedRemoved": "휴무 처리 — 시프트 {n}개 삭제됨.",
+  "day.saved": "저장됨."
 }

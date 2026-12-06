@@ -25,6 +25,7 @@ Java 21 · Spring Boot 4.0 · Spring Security 7 (session cookie + CSRF) · Sprin
 4. **Auto-fill** keeps anything you pinned 📌 and fills the rest with a greedy most-constrained-first pass: it picks the slot with the fewest eligible people first, then gives each slot to the eligible person with the fewest hours so far (ties break toward people under their minimum). Unfillable slots are reported, not hidden.
 5. **Rules** are re-evaluated on every change: availability, one-shift-per-day, max hours (error), min hours (warning), under/over-staffing per template, **senior cover** — every staffed shift needs at least one senior or manager on it (error; ADR-0010), and **minimum rest** — less than 10h between the end of one shift and the start of the next for the same person is an error, less than 12h a warning (ADR-0009; constants in `RuleValidator`). The auto-fill treats both errors as hard constraints: the first slot of every template goes to a senior (or the slot is reported unfilled, never filled with juniors), and it will leave a slot empty rather than schedule a close-until-02:00 followed by an open-at-10:20.
 6. **ICS** exports the week (or one person's week) as a calendar file with stable UIDs, so re-importing an updated rota replaces events instead of duplicating them.
+7. **Day notes** — click a date in the grid header (ADR-0011). **Closed** = no shifts that date, whatever the templates say: the template drops out of that week's required slots, the auto-fill cannot place anyone there, the column is hatched, and any assignments already on that day are removed (the API reports how many). **Note** = open as usual with a line of text shown on the grid and in the ICS `DESCRIPTION`. Notes are stored per date, not per week, so they sit alongside the accumulated weeks like a calendar (a holiday repeats only when you add next year's date — there is no yearly recurrence yet).
 
 ### The scheduler in one paragraph
 It is a pure function (`Scheduler.schedule(weekStart, templates, staff, existingPinned, random)`) with no Spring and no DB, so its 10 unit tests *are* the specification: fairness spread, most-constrained-first avoiding the classic greedy trap, pinned rows surviving and constraining the rest, determinism per seed. Why not a solver? Read [ADR-0004](docs/adr/0004-greedy-scheduler-over-solver.md).
@@ -55,11 +56,11 @@ Generate a bcrypt hash for `BASE_PASSWORD_HASH`:
 ## Tests
 
 ```bash
-./gradlew test     # 39 unit tests: scheduler spec (10), rule validator (7), id-keyed upserts (1),
-                   # overnight + minimum rest (9), roles + senior cover (11). H2, no Docker needed.
+./gradlew test     # 44 unit tests: scheduler spec (10), rule validator (7), id-keyed upserts (1),
+                   # overnight + minimum rest (9), roles + senior cover (11), closed days (5). H2, no Docker needed.
 ```
 
-The API itself is exercised by an end-to-end script (`scripts/api-test.js`, Node, no dependencies; 52 checks) against the running container: auth, CSRF rejection, validation, roles, auto-schedule incl. senior cover and rest, ICS shape. It owns its fixtures and clears them, so it is safe to re-run.
+The API itself is exercised by an end-to-end script (`scripts/api-test.js`, Node, no dependencies; 67 checks) against the running container: auth, CSRF rejection, validation, roles, auto-schedule incl. senior cover and rest, closed days, ICS shape. It owns its fixtures and clears them, so it is safe to re-run.
 
 ## Layout
 

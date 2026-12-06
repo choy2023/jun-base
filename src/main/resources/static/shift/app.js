@@ -59,6 +59,8 @@ const API = {
   week: (date) => api("GET", `/api/shift/week?date=${iso(date)}`),
   putWeek: (date, rows) => api("PUT", `/api/shift/week?weekStart=${iso(date)}`, rows),
   auto: (date, seed) => api("POST", `/api/shift/auto?weekStart=${iso(date)}&seed=${seed}`),
+  putDayNote: (day, kind, note) => api("PUT", "/api/shift/day-notes", { day, kind, note: note || "" }),
+  deleteDayNote: (day) => api("DELETE", `/api/shift/day-notes?day=${day}`),
 };
 
 // ------------------------------------------------------------------ helpers
@@ -77,6 +79,8 @@ function tRangePlain(x) {
   const a = x.startTime.slice(0, 5), b = x.endTime.slice(0, 5);
   return x.endTime <= x.startTime ? `${a}–${b} (+1)` : `${a}–${b}`;
 }
+function addDays(d, n) { const x = new Date(d); x.setDate(x.getDate() + n); return x; }
+function fmtDayNum(isoDate) { const d = new Date(isoDate + "T00:00"); return `${d.getMonth() + 1}/${d.getDate()}`; }
 function hhmm(mins) { return `${Math.floor(mins / 60)}h${mins % 60 ? ` ${mins % 60}m` : ""}`; }
 function esc(s) { return String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c])); }
 
@@ -210,6 +214,43 @@ function wire() {
   });
   $("#btn-ics").addEventListener("click", () => { window.location.href = `/base/api/shift/ics?weekStart=${iso(S.weekDate)}`; });
 
+  // ---- day notes (ADR-0011): click a date in the header → dialog; CLOSED removes that day's shifts
+  let dayDialogDate = null;
+  $("#week-grid").addEventListener("click", (e) => {
+    const h = e.target.closest(".wg-day[data-date]"); if (!h) return;
+    dayDialogDate = h.dataset.date;
+    const n = (S.week.dayNotes || []).find((x) => x.day === dayDialogDate);
+    const dowIdx = (new Date(dayDialogDate + "T00:00").getDay() + 6) % 7; // Mon = 0
+    $("#day-title").textContent = `${dayNames()[dowIdx]} ${fmtDayNum(dayDialogDate)}`;
+    const kind = n ? n.kind : "OPEN";
+    document.querySelector(`input[name=day-kind][value=${kind}]`).checked = true;
+    $("#day-note-text").value = n ? n.note : "";
+    $("#day-dialog").showModal();
+  });
+  $("#day-cancel").addEventListener("click", () => $("#day-dialog").close());
+  $("#day-form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const kind = document.querySelector("input[name=day-kind]:checked").value;
+    const note = $("#day-note-text").value.trim();
+    const date = dayDialogDate;
+    $("#day-dialog").close();
+    if (kind === "CLOSED") {
+      const thatDay = (S.week.assignments || []).filter((a) => iso(addDays(S.weekDate, a.dayOfWeek)) === date).length;
+      if (thatDay > 0 && !confirm(t("day.confirmClose", { n: thatDay }, `Close ${date}? ${thatDay} shift(s) on that day will be removed.`))) return;
+    }
+    try {
+      if (kind === "OPEN") {
+        await API.deleteDayNote(date);
+        toast(t("day.reopened", null, "Back to normal templates."));
+      } else {
+        const r = await API.putDayNote(date, kind, note);
+        if (r.removedAssignments > 0) toast(t("day.closedRemoved", { n: r.removedAssignments }, `Closed. Removed ${r.removedAssignments} shift(s).`), false);
+        else toast(t("day.saved", null, "Saved."));
+      }
+      S.week = await API.week(S.weekDate); renderWeek();
+    } catch (err) { toast(err.message, false); }
+  });
+
   // grid interactions
   $("#week-grid").addEventListener("click", async (e) => {
     const cell = e.target.closest("[data-dow][data-sid]"); if (!cell) return;
@@ -310,18 +351,35 @@ function renderTemplates() {
 // ------------------------------------------------------------------ render: week
 function renderWeek() {
   const w = S.week; if (!w) return;
+  // one-off day notes for this week (ADR-0011): CLOSED → no shifts, grey; NOTE → a small marker.
+  // Declared before anything below touches them (a TDZ crash here blanks the whole grid).
+  const dayNote = {}; for (const n of w.dayNotes || []) dayNote[n.day] = n;
+  const noteDays = Object.values(dayNote);
   $("#week-title").textContent = fmtWeek(S.weekDate);
   $("#week-summary").innerHTML = `
     <span class="badge">${esc(t("week.filled", { a: w.filledSlots, b: w.requiredSlots }, `${w.filledSlots}/${w.requiredSlots} filled`))}</span>
     <button class="badge meta" id="sum-ics">ICS</button>`;
   $("#sum-ics").addEventListener("click", () => (window.location.href = `/base/api/shift/ics?weekStart=${iso(S.weekDate)}`));
+  const notesEl = $("#week-notes");
+  if (notesEl) {
+    notesEl.innerHTML = noteDays.length
+      ? noteDays.map((n) => `<span class="day-note ${n.kind.toLowerCase()}"><b>${esc(fmtDayNum(n.day))}</b> ${n.kind === "CLOSED" ? esc(t("day.closed", null, "Closed")) : "✎"}${n.note ? ` <span class="muted">${esc(n.note)}</span>` : ""}</span>`).join("")
+      : "";
+  }
 
   // minutes per staff for the footer
   const mins = {}; for (const a of w.assignments) mins[a.staffId] = (mins[a.staffId] || 0) + a.minutes;
 
   const grid = $("#week-grid");
   grid.innerHTML = `
-    <div class="wg-head"><div class="wg-corner"></div>${DAY.map((d, i) => `<div class="wg-day" data-dow="${i}" data-i18n="day.${DAY_KEY[i]}">${d}</div>`).join("")}</div>
+    <div class="wg-head"><div class="wg-corner"></div>${DAY.map((d, i) => {
+      const date = iso(addDays(S.weekDate, i)), n = dayNote[date];
+      const cls = n ? (n.kind === "CLOSED" ? "closed" : "noted") : "";
+      const label = n ? (n.kind === "CLOSED" ? t("day.closed", null, "Closed") + (n.note ? ` · ${n.note}` : "") : n.note) : "";
+      return `<div class="wg-day ${cls}" data-dow="${i}" data-date="${date}" data-kind="${n ? n.kind : ""}" title="${esc(label || t("day.clickToNote", null, "Click to close / add a note"))}" role="button" tabindex="0">
+        <span data-i18n="day.${DAY_KEY[i]}">${d}</span><small class="wg-date">${fmtDayNum(date)}</small>${n ? `<small class="wg-note">${esc(n.kind === "CLOSED" ? t("day.closedShort", null, "closed") : "✎")}</small>` : ""}
+      </div>`;
+    }).join("")}</div>
     ${S.staff.filter((s) => s.active).map((s) => `
       <div class="wg-row" data-sid="${s.id}">
         <div class="wg-name" draggable="true" data-dragstaff="${s.id}" title="Drag to a day">
@@ -331,10 +389,12 @@ function renderWeek() {
         ${DAY.map((_, dow) => {
           const cell = w.assignments.filter((a) => a.staffId === s.id && a.dayOfWeek === dow);
           const available = s.availability[dow];
-          return `<div class="wg-cell ${available ? "" : "off"} ${cell.length > 1 ? "multi" : ""}" data-dow="${dow}" data-sid="${s.id}">
+          const closed = (dayNote[iso(addDays(S.weekDate, dow))] || {}).kind === "CLOSED";
+          return `<div class="wg-cell ${available ? "" : "off"} ${closed ? "closed" : ""} ${cell.length > 1 ? "multi" : ""}" data-dow="${dow}" data-sid="${s.id}">
             ${cell.map((a) => `<span class="shift ${a.pinned ? "pin" : ""}" title="${esc(a.label || "")} ${tRangePlain(a)}">
               <i>${tRange(a)}</i>${a.pinned ? " 📌" : ""}<button class="rm" data-rm="${a.id}" title="Remove">×</button></span>`).join("")}
-            ${available && cell.length === 0 ? `<button class="add" data-add="${dow}" title="Add shift">+</button>` : ""}
+            ${available && !closed && cell.length === 0 ? `<button class="add" data-add="${dow}" title="Add shift">+</button>` : ""}
+            ${closed && cell.length === 0 ? `<span class="closed-x" title="${esc(t("day.closedHint", null, "Closed — no shifts"))}">✕</span>` : ""}
           </div>`;
         }).join("")}
       </div>`).join("")}`;

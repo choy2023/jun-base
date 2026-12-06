@@ -111,6 +111,7 @@
             </div>
           </div>
           <div id="week-summary" class="summary"></div>
+          <div id="week-notes" class="week-notes"></div>
           <div id="week-grid" class="week-grid"></div>
           <div id="week-violations"></div>
         </div>
@@ -119,6 +120,24 @@
   </main>
 
   <div id="toast" class="toast" role="status" hidden></div>
+
+  <!-- day note editor (ADR-0011): opened by clicking a date in the grid header -->
+  <dialog id="day-dialog">
+    <form id="day-form" method="dialog" class="stack">
+      <h3><span id="day-title"></span></h3>
+      <p class="muted small" data-i18n="day.dialogLead">Closed = no shifts that day (existing ones are removed). Note = open as usual with a note.</p>
+      <div class="row day-kinds">
+        <label><input type="radio" name="day-kind" value="OPEN" id="day-kind-open"> <span data-i18n="day.kindOpen">Open — normal templates</span></label>
+        <label><input type="radio" name="day-kind" value="CLOSED" id="day-kind-closed"> <span data-i18n="day.kindClosed">Closed</span></label>
+        <label><input type="radio" name="day-kind" value="NOTE" id="day-kind-note"> <span data-i18n="day.kindNote">Open + note</span></label>
+      </div>
+      <label><span data-i18n="day.noteLabel">Note</span><input id="day-note-text" maxlength="200" data-i18n-ph="day.notePh" placeholder="e.g. Christmas Day, stocktake"></label>
+      <div class="row end">
+        <button type="button" class="btn" id="day-cancel" data-i18n="day.cancel">Cancel</button>
+        <button type="submit" class="btn primary" data-i18n="day.save">Save</button>
+      </div>
+    </form>
+  </dialog>
 
   <script type="module" src="/base/shift/app.js"></script>
 </body>
