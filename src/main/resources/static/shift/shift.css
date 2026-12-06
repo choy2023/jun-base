@@ -100,3 +100,8 @@ header.top { flex-wrap: wrap; gap: 10px; }
 .shift .rm { opacity: 0; transition: opacity .12s; }
 .shift:hover .rm, .shift .rm:focus-visible { opacity: 1; }
 @media (hover: none) { .shift .rm { opacity: 1; } }
+
+/* ---- overnight shifts (ADR-0009) ---- */
+.tpl-preview { font-size: 12px; color: var(--text-dim); margin: -4px 0 2px; min-height: 16px; }
+.tpl-preview.overnight { color: var(--warn); }
+.shift sup.next-day, #tpl-list sup.next-day { font-size: 9px; color: var(--warn); margin-left: 1px; font-weight: 700; vertical-align: super; line-height: 0; }

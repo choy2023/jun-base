@@ -20,10 +20,10 @@ Java 21 · Spring Boot 4.0 · Spring Security 7 (session cookie + CSRF) · Sprin
 
 ### How it works
 1. **Staff** — name, max/min hours per week, availability as seven day toggles (Monday-first).
-2. **Templates** — "Tuesday 09:00–17:00, need 2". Recurring weekly. Same-day shifts only in v1.
+2. **Templates** — "Tuesday 09:00–17:00, need 2". Recurring weekly. A template whose end is **not after** its start crosses midnight: "22:00–02:00" is one 4-hour shift that starts on that weekday and finishes the next day (ADR-0009).
 3. **Week** — a staff × day grid. Drag a person onto a day, click `+`, or hit **Auto-fill**.
 4. **Auto-fill** keeps anything you pinned 📌 and fills the rest with a greedy most-constrained-first pass: it picks the slot with the fewest eligible people first, then gives each slot to the eligible person with the fewest hours so far (ties break toward people under their minimum). Unfillable slots are reported, not hidden.
-5. **Rules** are re-evaluated on every change: availability, one-shift-per-day, max hours (error), min hours (warning), under/over-staffing per template.
+5. **Rules** are re-evaluated on every change: availability, one-shift-per-day, max hours (error), min hours (warning), under/over-staffing per template, and **minimum rest** — less than 10h between the end of one shift and the start of the next for the same person is an error, less than 12h a warning (ADR-0009; constants in `RuleValidator`). The auto-fill treats the error as a hard constraint: it will leave a slot empty rather than schedule a close-until-02:00 followed by an open-at-10:20.
 6. **ICS** exports the week (or one person's week) as a calendar file with stable UIDs, so re-importing an updated rota replaces events instead of duplicating them.
 
 ### The scheduler in one paragraph

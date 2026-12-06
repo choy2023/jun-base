@@ -45,5 +45,16 @@
   "week.issues": "問題 {n} 件",
   "tpl.err.needTime": "開始時間と終了時間を両方入れてください。",
   "tpl.err.sameDay": "終了は開始より後にしてください。日をまたぐシフトはまだ対応していません。",
-  "tpl.err.head": "人数は1〜20で入力してください。"
+  "tpl.err.head": "人数は1〜20で入力してください。",
+  "time.nextDay": "翌日に終了",
+  "viol.R6_REST": "休憩不足",
+  "viol.R6_REST_SHORT": "休憩が短い",
+  "viol.r1": "{who}さんは{day}曜日は勤務不可",
+  "viol.r2": "{who}さん: {day}曜日にシフトが2つ以上",
+  "viol.r3": "{who}さん: {hours}h — 週の上限 {max}h超過",
+  "viol.r4": "{who}さん: {hours}h — 週の下限 {min}h未満",
+  "viol.r5u": "{day} {label}（{range}）{need}人必要・{have}人のみ",
+  "viol.r5o": "{day} {label}（{range}）{need}人必要・{have}人（超過）",
+  "viol.r6": "{who}さん: {fromDay} {fromTime} → {toDay} {toTime}、休憩{gap}のみ",
+  "viol.overlap": "シフトが重複"
 }

@@ -45,5 +45,16 @@
   "week.issues": "문제 {n}개",
   "tpl.err.needTime": "시작·종료 시간을 모두 넣어줘.",
   "tpl.err.sameDay": "종료가 시작보다 뒤여야 해 — 야간 시프트(자정 넘김)는 아직 지원 안 해.",
-  "tpl.err.head": "인원은 1~20 사이여야 해."
+  "tpl.err.head": "인원은 1~20 사이여야 해.",
+  "time.nextDay": "다음 날 끝",
+  "viol.R6_REST": "휴식 부족",
+  "viol.R6_REST_SHORT": "휴식 짧음",
+  "viol.r1": "{who}은(는) {day}요일에 근무 불가",
+  "viol.r2": "{who}: {day}요일에 시프트 2개 이상",
+  "viol.r3": "{who}: {hours}h — 주 최대 {max}h 초과",
+  "viol.r4": "{who}: {hours}h — 주 최소 {min}h 미달",
+  "viol.r5u": "{day} {label} ({range}) {need}명 필요 · {have}명 배치됨",
+  "viol.r5o": "{day} {label} ({range}) {need}명 필요 · {have}명 초과 배치",
+  "viol.r6": "{who}: {fromDay} {fromTime} → {toDay} {toTime}, 휴식 {gap}뿐",
+  "viol.overlap": "겹치는 시프트"
 }

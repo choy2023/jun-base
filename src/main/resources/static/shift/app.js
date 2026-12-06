@@ -5,6 +5,9 @@ import { t, init as i18nInit, onChange, switcher, getLang } from "/base/i18n.js"
 const $ = (sel, root = document) => root.querySelector(sel);
 const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
 const DAY = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+// localised weekday names for violation lines (the English DAY above is used for staff toggles' keys)
+function dayNames() { return getLang() === "ko" ? ["월","화","수","목","금","토","일"] : getLang() === "ja" ? ["月","火","水","木","金","土","日"] : DAY; }
+function gapText(mins) { if (mins < 0) return t("viol.overlap", null, "overlapping shifts"); return `${Math.floor(mins / 60)}h${String(mins % 60).padStart(2, "0")}m`; }
 const DAY_KEY = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
 
 // ------------------------------------------------------------------ state
@@ -62,6 +65,17 @@ const API = {
 function toast(msg, ok = true) {
   const el = $("#toast"); el.textContent = msg; el.className = `toast ${ok ? "ok" : "err"}`; el.hidden = false;
   clearTimeout(toast._t); toast._t = setTimeout(() => { el.hidden = true; }, 2600);
+}
+// "22:00–02:00" for a day shift; "22:00–02:00+1" when it crosses midnight (ADR-0009: end <= start → next day).
+function tRange(x) {
+  const a = x.startTime.slice(0, 5), b = x.endTime.slice(0, 5);
+  if (x.endTime > x.startTime) return `${a}–${b}`;
+  const tip = t("time.nextDay", null, "ends next day");
+  return `${a}–${b}<sup class="next-day" title="${tip}">+1</sup>`;
+}
+function tRangePlain(x) {
+  const a = x.startTime.slice(0, 5), b = x.endTime.slice(0, 5);
+  return x.endTime <= x.startTime ? `${a}–${b} (+1)` : `${a}–${b}`;
 }
 function hhmm(mins) { return `${Math.floor(mins / 60)}h${mins % 60 ? ` ${mins % 60}m` : ""}`; }
 function esc(s) { return String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c])); }
@@ -136,10 +150,8 @@ function wire() {
     const start = $("#tpl-start").value, end = $("#tpl-end").value;
     const head = +$("#tpl-head").value;
     if (!start || !end) { toast(t("tpl.err.needTime", null, "Start and end time are required."), false); return; }
-    if (start >= end) {
-      // v1 is same-day only (ADR-0003). Say so instead of letting the server's 400 look like a bug.
-      toast(t("tpl.err.sameDay", null, "End must be after start — overnight shifts are not supported yet."), false); return;
-    }
+    // Overnight is allowed (ADR-0009): end <= start means it finishes the next day. The live preview
+    // under the inputs says so, so a 24h shift from equal times is never a surprise.
     if (!Number.isInteger(head) || head < 1 || head > 20) { toast(t("tpl.err.head", null, "People must be 1–20."), false); return; }
     const tpl = { dayOfWeek: +$("#tpl-day").value, startTime: start + ":00", endTime: end + ":00",
       headcount: head, label: $("#tpl-label").value.trim() || null, active: true };
@@ -148,6 +160,19 @@ function wire() {
       $("#tpl-label").value = ""; renderTemplates(); toast(t("tpl.added", null, "Template added.")); loadWeek();
     } catch (err) { toast(err.message, false); }
   });
+  // live length preview under the time inputs: "8h" or "4h · ends next day" (ADR-0009)
+  function updateTplPreview() {
+    const a = $("#tpl-start").value, b = $("#tpl-end").value;
+    const el = $("#tpl-preview");
+    if (!a || !b) { el.textContent = ""; el.classList.remove("overnight"); return; }
+    let m = (Number(b.slice(0, 2)) * 60 + Number(b.slice(3))) - (Number(a.slice(0, 2)) * 60 + Number(a.slice(3)));
+    const overnight = m <= 0;
+    if (overnight) m += 24 * 60;
+    el.textContent = hhmm(m) + (overnight ? " · " + t("time.nextDay", null, "ends next day") : "");
+    el.classList.toggle("overnight", overnight);
+  }
+  ["#tpl-start", "#tpl-end"].forEach((sel) => $(sel).addEventListener("input", updateTplPreview));
+  updateTplPreview();
   $("#tpl-list").addEventListener("click", async (e) => {
     const btn = e.target.closest("button[data-act]"); if (!btn) return;
     const id = +btn.closest("[data-id]").dataset.id;
@@ -253,7 +278,7 @@ function renderTemplates() {
     <div class="tpl-day"><div class="tpl-dow" data-i18n="day.${DAY_KEY[i]}">${DAY[i]}</div>
       ${list.map((x) => `
         <div class="item ${x.active ? "" : "inactive"}" data-id="${x.id}">
-          <div class="item-main"><b>${x.startTime.slice(0, 5)}–${x.endTime.slice(0, 5)}</b>${x.label ? `<span class="muted small">${esc(x.label)}</span>` : ""}</div>
+          <div class="item-main"><b>${tRange(x)}</b>${x.label ? `<span class="muted small">${esc(x.label)}</span>` : ""}</div>
           <div class="item-act">
             <button class="icon-btn sm" data-act="head" data-d="-1">−</button><span class="mono">${x.headcount}</span><button class="icon-btn sm" data-act="head" data-d="1">+</button>
             <button class="icon-btn sm danger" data-act="del">✕</button>
@@ -287,19 +312,38 @@ function renderWeek() {
           const cell = w.assignments.filter((a) => a.staffId === s.id && a.dayOfWeek === dow);
           const available = s.availability[dow];
           return `<div class="wg-cell ${available ? "" : "off"} ${cell.length > 1 ? "multi" : ""}" data-dow="${dow}" data-sid="${s.id}">
-            ${cell.map((a) => `<span class="shift ${a.pinned ? "pin" : ""}" title="${esc(a.label || "")} ${a.startTime.slice(0, 5)}–${a.endTime.slice(0, 5)}">
-              <i>${a.startTime.slice(0, 5)}–${a.endTime.slice(0, 5)}</i>${a.pinned ? " 📌" : ""}<button class="rm" data-rm="${a.id}" title="Remove">×</button></span>`).join("")}
+            ${cell.map((a) => `<span class="shift ${a.pinned ? "pin" : ""}" title="${esc(a.label || "")} ${tRangePlain(a)}">
+              <i>${tRange(a)}</i>${a.pinned ? " 📌" : ""}<button class="rm" data-rm="${a.id}" title="Remove">×</button></span>`).join("")}
             ${available && cell.length === 0 ? `<button class="add" data-add="${dow}" title="Add shift">+</button>` : ""}
           </div>`;
         }).join("")}
       </div>`).join("")}`;
+
+  // Build a localised violation line from code + structured detail (RuleValidator.Violation.detail).
+  // Falls back to the server's English message for anything unknown.
+  function violationText(x) {
+    const d = x.detail || {}, who = x.staffName || "";
+    const tRangeOf = (s, e) => `${s.slice(0, 5)}–${e.slice(0, 5)}${e <= s ? "+1" : ""}`;
+    switch (x.code) {
+      case "R1_AVAILABILITY": return t("viol.r1", { who, day: dayNames()[d.day] }, `${who} is not available on ${dayNames()[d.day]}`);
+      case "R2_DOUBLE_DAY":   return t("viol.r2", { who, day: dayNames()[d.day] }, `${who} has more than one shift on ${dayNames()[d.day]}`);
+      case "R3_MAX_HOURS":    return t("viol.r3", { who, hours: d.hours.toFixed(1), max: d.limit }, `${who}: ${d.hours.toFixed(1)}h exceeds max ${d.limit}h`);
+      case "R4_MIN_HOURS":    return t("viol.r4", { who, hours: d.hours.toFixed(1), min: d.limit }, `${who}: ${d.hours.toFixed(1)}h below min ${d.limit}h`);
+      case "R5_UNDERSTAFFED": return t("viol.r5u", { day: dayNames()[d.day], range: tRangeOf(d.startTime, d.endTime), label: d.label, need: d.need, have: d.have }, `${dayNames()[d.day]} ${d.label} needs ${d.need}, has ${d.have}`);
+      case "R5_OVERSTAFFED":  return t("viol.r5o", { day: dayNames()[d.day], range: tRangeOf(d.startTime, d.endTime), label: d.label, need: d.need, have: d.have }, `${dayNames()[d.day]} ${d.label} needs ${d.need}, has ${d.have}`);
+      case "R6_REST":
+      case "R6_REST_SHORT":   return t("viol.r6", { who, gap: gapText(d.gapMinutes), fromDay: dayNames()[d.fromDay], fromTime: d.fromTime.slice(0, 5), toDay: dayNames()[d.toDay], toTime: d.toTime.slice(0, 5) },
+                                         `${who}: only ${gapText(d.gapMinutes)} between ${dayNames()[d.fromDay]} ${d.fromTime.slice(0, 5)} and ${dayNames()[d.toDay]} ${d.toTime.slice(0, 5)}`);
+      default: return x.message;
+    }
+  }
 
   // violations
   const v = $("#week-violations");
   if (!w.violations.length) { v.innerHTML = `<div class="ok-line">${esc(t("week.allGood", null, "No rule violations."))}</div>`; }
   else {
     v.innerHTML = `<h3>${esc(t("week.issues", { n: w.violations.length }, `${w.violations.length} issue(s)`))}</h3>` +
-      w.violations.map((x) => `<div class="viol ${x.severity.toLowerCase()}"><span class="code">${esc(x.code.split("_")[0])}</span> ${esc(x.message)}</div>`).join("");
+      w.violations.map((x) => `<div class="viol ${x.severity.toLowerCase()}"><span class="code">${esc(x.code.split("_")[0])}</span> ${esc(violationText(x))}</div>`).join("");
   }
   // re-translate the freshly-rendered labels
   import("/base/i18n.js").then((m) => m.apply(document));

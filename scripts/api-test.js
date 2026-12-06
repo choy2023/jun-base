@@ -64,6 +64,8 @@ async function call(method, path, body, { raw = false } = {}) {
   c("availability length 2 → 400", r.status === 400, r.status);
 
   console.log("=== templates ===");
+  r = await call("PUT", "/api/shift/templates", []); // start clean — the UI may have left rows
+  c("templates cleared before fixtures", r.status === 200 && r.json.length === 0);
   const tplIn = [
     { id: null, dayOfWeek: 0, startTime: "09:00:00", endTime: "17:00:00", headcount: 1, label: "Open", active: true },
     { id: null, dayOfWeek: 1, startTime: "09:00:00", endTime: "17:00:00", headcount: 2, active: true },
@@ -71,13 +73,13 @@ async function call(method, path, body, { raw = false } = {}) {
   ];
   r = await call("PUT", "/api/shift/templates", tplIn);
   c("PUT templates → 3", r.status === 200 && r.json.length === 3);
-  r = await call("PUT", "/api/shift/templates", [{ ...tplIn[0], endTime: "08:00:00" }]);
-  c("end before start → 400", r.status === 400, r.status);
+  r = await call("PUT", "/api/shift/templates", [{ ...tplIn[0], headcount: 0 }]);
+  c("headcount 0 → 400 (validation)", r.status === 400, r.status);
   r = await call("GET", "/api/shift/templates");
   c("GET templates → 3", r.json.length === 3);
 
   console.log("=== week / auto ===");
-  const week = "2026-12-07";
+  const week = "2026-12-07", prevWeek = "2026-11-30";
   await call("PUT", `/api/shift/week?weekStart=${week}`, []); // start from a clean week so the script is re-runnable
   r = await call("GET", `/api/shift/week?date=2026-12-09`); // Wednesday → same Monday
   c("GET week normalises to Monday", r.json.weekStart === week, r.json.weekStart);
@@ -113,6 +115,34 @@ async function call(method, path, body, { raw = false } = {}) {
   c("ICS: DTSTAMP is UTC", /DTSTAMP:\d{8}T\d{6}Z/.test(ics));
   const icsBob = await (await call("GET", `/api/shift/ics?weekStart=${week}&staffId=${bob.id}`, undefined, { raw: true })).text();
   c("ICS filtered to Bob only", (icsBob.match(/BEGIN:VEVENT/g) || []).length >= 1 && !icsBob.includes("SUMMARY:Alice"));
+
+  console.log("=== overnight + R6 (ADR-0009) ===");
+  // The shop's real pattern: close Sun 22:00→02:00, open Mon 10:20. Only 8h20m of rest → R6_REST error.
+  const closeTpl = { id: null, dayOfWeek: 6, startTime: "22:00:00", endTime: "02:00:00", headcount: 1, label: "Close", active: true };
+  const openTpl = { id: null, dayOfWeek: 0, startTime: "10:20:00", endTime: "22:00:00", headcount: 1, label: "Open", active: true };
+  r = await call("PUT", "/api/shift/templates", [closeTpl, openTpl]);
+  c("overnight template accepted (end < start)", r.status === 200 && r.json.length === 2, r.json?.map?.((x) => [x.id, x.startTime, x.endTime]));
+  const closeT = r.json[0], openT = r.json[1];
+  // Alice (available all 7 days) pinned on BOTH → the validator must flag the 8h20m gap across the week boundary
+  await call("PUT", `/api/shift/week?weekStart=${prevWeek}`, [{ staffId: alice.id, templateId: closeT.id, pinned: true }]);
+  r = await call("PUT", `/api/shift/week?weekStart=${week}`, [{ staffId: alice.id, templateId: openT.id, pinned: true }]);
+  const r6 = r.json.violations.filter((v) => v.code === "R6_REST");
+  c("R6_REST error for 02:00 → 10:20 (8h20m)", r6.length === 1 && r6[0].message.includes("8h20m"), r.json.violations.map((v) => v.code + ": " + v.message));
+  c("previous week's row did not leak into this week (no R2/R3)", !r.json.violations.some((v) => v.code === "R2_DOUBLE_DAY" || v.code === "R3_MAX_HOURS"));
+  // Bob and Miu available → auto-fill must NOT hand Monday's open to Alice (who closed Sunday night)
+  // Alice's Monday row is pinned (kept by auto). Un-pin it by clearing the week so auto decides freely.
+  await call("PUT", `/api/shift/week?weekStart=${week}`, []);
+  r = await call("POST", `/api/shift/auto?weekStart=${week}&seed=1`);
+  const mondayOpen = r.json.week.assignments.filter((a) => a.templateId === openT.id);
+  c("auto never creates a rest error (Alice excluded)", mondayOpen.length === 1 && mondayOpen[0].staffId !== alice.id, mondayOpen.map((a) => a.staffName));
+  c("auto result has no R6 errors", !r.json.week.violations.some((v) => v.code === "R6_REST"));
+  // ICS for Alice across the week boundary: Sunday close must END on Monday's date
+  const icsAlice = await (await call("GET", `/api/shift/ics?weekStart=${prevWeek}&staffId=${alice.id}`, undefined, { raw: true })).text();
+  const sunDate = "2026-12-06", monDate = "2026-12-07";
+  c("ICS: overnight DTEND is next day", icsAlice.includes(`DTSTART;TZID=Pacific/Auckland:${sunDate.replace(/-/g, "")}T220000`) && icsAlice.includes(`DTEND;TZID=Pacific/Auckland:${monDate.replace(/-/g, "")}T020000`), icsAlice.match(/DT(?:START|END)[^\r]*/g));
+  c("ICS: one VEVENT for the overnight shift", (icsAlice.match(/BEGIN:VEVENT/g) || []).length === 1);
+  // clean the extra week
+  await call("PUT", `/api/shift/week?weekStart=${prevWeek}`, []);
 
   console.log("=== cleanup ===");
   await call("PUT", "/api/shift/week?weekStart=2026-12-07", []);
