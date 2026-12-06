@@ -1,0 +1,25 @@
+// Prints a bcrypt hash for BASE_PASSWORD_HASH.   Usage: ./gradlew -q hashPassword -Ppassword='yours'
+// Compiles a 1-line helper against the app's compile classpath (BCryptPasswordEncoder has no main()), runs it, prints the hash.
+tasks.register("hashPassword") {
+    def pw = providers.gradleProperty("password")
+    inputs.property("password", pw)
+    doLast {
+        def value = pw.orNull
+        if (!value) throw new GradleException("pass -Ppassword=...")
+        def dir = layout.buildDirectory.dir("tools/hash").get().asFile
+        dir.mkdirs()
+        def src = new File(dir, "Hash.java")
+        src.text = 'import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;\n' +
+                   'public class Hash { public static void main(String[] a) { System.out.println(new BCryptPasswordEncoder().encode(a[0])); } }\n'
+        def cp = sourceSets.main.compileClasspath.asPath
+        def compiler = javax.tools.ToolProvider.getSystemJavaCompiler()
+        def rc = compiler.run(null, null, null, "-cp", cp, "-d", dir.path, src.path)
+        if (rc != 0) throw new GradleException("compile failed")
+        def out = new ByteArrayOutputStream()
+        exec {
+            commandLine "java", "-cp", dir.path + File.pathSeparator + cp, "Hash", value
+            standardOutput = out
+        }
+        println(out.toString().trim())
+    }
+}

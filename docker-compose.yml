@@ -1,0 +1,49 @@
+services:
+  base-db:
+    image: postgres:15-alpine
+    container_name: base-db
+    ports:
+      - "127.0.0.1:5434:5432"  # loopback only — reached from the host, never from the LAN
+    environment:
+      POSTGRES_DB: junbase
+      POSTGRES_USER: ${DB_USERNAME}
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+    volumes:
+      - base-db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USERNAME} -d junbase"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+    networks:
+      - base-network
+
+  base-api:
+    build: .
+    container_name: base-api
+    ports:
+      - "127.0.0.1:8083:8080"  # loopback only — public access goes through the cloudflared tunnel
+    environment:
+      - SPRING_PROFILES_ACTIVE=prod
+      - DB_USERNAME=${DB_USERNAME}
+      - DB_PASSWORD=${DB_PASSWORD}
+      - BASE_PASSWORD_HASH=${BASE_PASSWORD_HASH}
+      - BASE_SESSION_HOURS=${BASE_SESSION_HOURS:-720}
+    depends_on:
+      base-db:
+        condition: service_healthy
+    restart: unless-stopped
+    networks:
+      - base-network
+      - jun-edge   # shared with jun-hub's nginx, which proxies /base/ here by container name
+
+networks:
+  base-network:
+    driver: bridge
+  jun-edge:
+    external: true
+    name: jun-edge
+
+volumes:
+  base-db-data:
