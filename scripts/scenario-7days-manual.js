@@ -22,31 +22,46 @@ const TEMPLATES = [
   T(0, "10:20:00", "22:00:00", 2, "open"), T(1, "10:20:00", "22:00:00", 2, "open"),
   ...[2, 3, 4, 5, 6].flatMap((d) => [T(d, "10:20:00", "18:00:00", 2, "opening"), T(d, "18:00:00", "02:00:00", 2, "late")]),
 ];
+// Two fixed crews. Opening crew works mornings every day (and the Mon/Tue full days); night crew works
+// Wed-Sun late shifts only and is off Mon/Tue. Nobody crosses over, so the 10h rest rule never bites
+// (a 02:00 finish is always followed by a day off or an 18:00 start) and a missing person is absorbed
+// inside one crew.
+// Two fixed crews, no crossover. Opening crew: mornings every day, plus one Mon/Tue full day each.
+// Night crew: Wed-Sun late shifts only, off Mon/Tue (encoded in availability so auto-fill cannot break it).
+// 14 opening slots need 4 people under the 40h cap (two full days + three openings is already 34h40);
+// 10 night slots need 3 (one senior closes every night for R7, two juniors share the rest).
 const STAFF = [
-  { name: "JUN",   role: "SENIOR",  avail: [1, 1, 1, 1, 1, 1, 1] },
-  { name: "CLEO",  role: "TRIAL",   avail: [1, 1, 1, 1, 1, 0, 0] },
-  { name: "ALEX",  role: "JUNIOR",  avail: [1, 1, 1, 1, 1, 1, 1] },
   { name: "SARAH", role: "MANAGER", avail: [1, 1, 1, 1, 1, 1, 1] },
-  { name: "MINHO", role: "JUNIOR",  avail: [0, 0, 1, 1, 1, 1, 1] },
+  { name: "JUN",   role: "SENIOR",  avail: [1, 1, 1, 1, 1, 1, 1] },
+  { name: "CLEO",  role: "JUNIOR",  avail: [1, 1, 1, 1, 1, 1, 1] },
   { name: "HANA",  role: "JUNIOR",  avail: [1, 1, 1, 1, 1, 1, 1] },
-  { name: "LEO",   role: "SENIOR",  avail: [0, 0, 1, 1, 1, 1, 1] },
+  { name: "MINHO", role: "SENIOR",  avail: [0, 0, 1, 1, 1, 1, 1] },
+  { name: "LEO",   role: "JUNIOR",  avail: [0, 0, 1, 1, 1, 1, 1] },
+  { name: "DANI",  role: "JUNIOR",  avail: [0, 0, 1, 1, 1, 1, 1] },
 ];
-// Plan, by person, Mon..Sun. O = opening 10:20-18:00, N = late 18:00-02:00, F = full 10:20-22:00, - = off.
-// Lines: two night people rotate so nobody closes two nights running then opens (R6 10h); the week's
-// nights (Wed..Sun x2) are covered by JUN/LEO/MINHO/ALEX with a 02:00 finish never followed by a morning.
-// Openings are covered by CLEO (weekdays), SARAH, HANA, ALEX; Mon/Tue full days go to people not on Wed night.
 // Mon..Sun per person. F = 10:20-22:00, O = 10:20-18:00, N = 18:00-02:00, - = off.
 // Invariants this respects: a night never precedes a morning (02:00 to 10:20 is 8h20, under the 10h floor);
 // nobody works two shifts a day; every template has a senior (JUN/LEO/SARAH); everyone under 40h.
+// Mon..Sun per person. F = 10:20-22:00, O = 10:20-18:00, N = 18:00-02:00, - = off.
+// Mon..Sun per person. F = 10:20-22:00, O = 10:20-18:00, N = 18:00-02:00, - = off.
+// Opening crew, 14 slots: one person takes both full days plus two openings, two take five openings each.
+// Night crew, 10 slots: the one senior closes every night (40h exactly) because R7 wants a senior on
+// each late template; that is the price of a 6-person roster. A 7th (senior) in the night crew would
+// turn it into 3/3/2 and give MINHO a weekend off.
+// Mon..Sun per person. F = 10:20-22:00, O = 10:20-18:00, N = 18:00-02:00, - = off.
+// Opening crew (4): each takes one Mon/Tue full day; the two seniors add three openings each (so every
+// day's opening has a senior), the two juniors add two each. 34h40 / 34h40 / 27h00 / 27h00.
+// Night crew (3): MINHO closes every night (40h, the senior), LEO and DANI alternate for the second slot.
 const PLAN = {
-  JUN:   ["F", "F", "-", "-", "N", "N", "-"],   // 11h40 x2 + 8 x2        = 39h20
-  LEO:   ["-", "-", "N", "N", "-", "-", "N"],   // 8 x3                   = 24h00
-  MINHO: ["-", "-", "N", "-", "N", "N", "N"],   // 8 x4                   = 32h00
-  ALEX:  ["F", "-", "-", "N", "-", "-", "O"],   // 11h40 + 8 + 7h40       = 27h20
-  HANA:  ["-", "F", "-", "-", "-", "O", "-"],   // 11h40 + 7h40           = 19h20
-  SARAH: ["-", "-", "O", "O", "O", "O", "O"],   // 7h40 x5                = 38h20
-  CLEO:  ["-", "-", "O", "O", "O", "-", "-"],   // 7h40 x3, weekdays only = 23h00
+  SARAH: ["F", "-", "O", "O", "O", "-", "-"],   // 11h40 + 7h40 x3 = 34h40
+  JUN:   ["-", "F", "O", "-", "-", "O", "O"],   // 11h40 + 7h40 x3 = 34h40
+  CLEO:  ["-", "F", "-", "O", "-", "O", "-"],   // 11h40 + 7h40 x2 = 27h00
+  HANA:  ["F", "-", "-", "-", "O", "-", "O"],   // 11h40 + 7h40 x2 = 27h00
+  MINHO: ["-", "-", "N", "N", "N", "N", "N"],   // 8 x5            = 40h00
+  LEO:   ["-", "-", "N", "-", "N", "-", "N"],   // 8 x3            = 24h00
+  DANI:  ["-", "-", "-", "N", "-", "N", "-"],   // 8 x2            = 16h00
 };
+
 function monday(d) { const x = new Date(d); const k = (x.getDay() + 6) % 7; x.setDate(x.getDate() - k); return x; }
 const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 const DAY = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];

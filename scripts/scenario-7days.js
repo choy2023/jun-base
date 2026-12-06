@@ -32,14 +32,15 @@ const TEMPLATES = [
 // availability is Mon..Sun booleans
 // 7 people. The week needs 24 slots / 203h, so 6 is the arithmetic floor; the no-two-shifts-in-a-day
 // rule plus 10h minimum rest (a 02:00 close cannot be followed by a 10:20 open) makes it 7 in practice.
+// Same two crews as scenario-7days-manual.js. Night crew is off Mon/Tue by availability.
 const STAFF = [
-  { name: "JUN",   role: "SENIOR",  max: 40, avail: [1, 1, 1, 1, 1, 1, 1] },
-  { name: "CLEO",  role: "TRIAL",   max: 40, avail: [1, 1, 1, 1, 1, 0, 0] },   // openings, weekdays only
-  { name: "ALEX",  role: "JUNIOR",  max: 40, avail: [1, 1, 1, 1, 1, 1, 1] },
   { name: "SARAH", role: "MANAGER", max: 40, avail: [1, 1, 1, 1, 1, 1, 1] },
-  { name: "MINHO", role: "JUNIOR",  max: 40, avail: [0, 0, 1, 1, 1, 1, 1] },   // nights Wed-Sun
+  { name: "JUN",   role: "SENIOR",  max: 40, avail: [1, 1, 1, 1, 1, 1, 1] },
+  { name: "CLEO",  role: "JUNIOR",  max: 40, avail: [1, 1, 1, 1, 1, 1, 1] },
   { name: "HANA",  role: "JUNIOR",  max: 40, avail: [1, 1, 1, 1, 1, 1, 1] },
-  { name: "LEO",   role: "SENIOR",  max: 40, avail: [0, 0, 1, 1, 1, 1, 1] },   // nights Wed-Sun
+  { name: "MINHO", role: "SENIOR",  max: 40, avail: [0, 0, 1, 1, 1, 1, 1] },
+  { name: "LEO",   role: "JUNIOR",  max: 40, avail: [0, 0, 1, 1, 1, 1, 1] },
+  { name: "DANI",  role: "JUNIOR",  max: 40, avail: [0, 0, 1, 1, 1, 1, 1] },
 ];
 function monday(d) { const x = new Date(d); const k = (x.getDay() + 6) % 7; x.setDate(x.getDate() - k); return x; }
 const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
