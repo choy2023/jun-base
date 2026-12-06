@@ -24,3 +24,13 @@ Option 2 now, designed so option 3 can be layered on behind the same `Scheduler.
 - **+** Deterministic for a given seed → reproducible tests and a "re-roll" button that changes the seed.
 - **−** Not optimal. A pathological rule set (many overlapping partial-availability patterns) can leave slots unfilled that a solver would fill. Mitigation: the UI shows the unfilled list and the manager pins; v2 may add a local-search pass.
 - **−** Pinned (manual) assignments are treated as hard constraints and the greedy fills around them, correct, but it means a bad pin can make the rest infeasible. The validator surfaces that immediately.
+
+## Addendum (2026-12-06): the limit, with a real case
+JUN's shop week: Mon/Tue 10:20-22:00 x2 (no split), Wed-Sun split into opening 10:20-18:00 x2 and late 18:00-02:00 x2. 24 slots, 203h. With 7 staff the greedy fills **20/24** and leaves a stable pattern of 2 under-staffed slots, whichever tie-break order is used:
+
+- longest-shift-first (shipped): the nights take the people who could open the next morning (02:00 to 10:20 is 8h20, under the 10h floor), and the weekend openings end up with nobody;
+- shortest-first (tried, reverted): the openings take the people who could close that evening, and Fri/Sat late end up with nobody.
+
+A hand-built plan (`scripts/scenario-7days-manual.js`, submitted pinned) passes with **24/24 and zero violations**, so the week is feasible; the greedy just cannot see one step ahead. This is the "greedy can leave slots empty a solver would fill" cost above, now with a reproducible fixture.
+
+The cheap fix, if wanted, is a one-step look-ahead in the slot order: before placing a night, count who could still open the next day and skip a candidate who is the last one. Still greedy, still explainable; a solver is not warranted for a roster of seven.
