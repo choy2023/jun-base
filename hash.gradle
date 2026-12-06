@@ -3,6 +3,8 @@
 tasks.register("hashPassword") {
     def pw = providers.gradleProperty("password")
     inputs.property("password", pw)
+    // Gradle 9 removed Project.exec(); a task must inject ExecOperations instead.
+    def execOps = project.objects.newInstance(HashTaskExecOps)
     doLast {
         def value = pw.orNull
         if (!value) throw new GradleException("pass -Ppassword=...")
@@ -16,10 +18,14 @@ tasks.register("hashPassword") {
         def rc = compiler.run(null, null, null, "-cp", cp, "-d", dir.path, src.path)
         if (rc != 0) throw new GradleException("compile failed")
         def out = new ByteArrayOutputStream()
-        exec {
+        execOps.execOps.exec {
             commandLine "java", "-cp", dir.path + File.pathSeparator + cp, "Hash", value
             standardOutput = out
         }
         println(out.toString().trim())
     }
+}
+
+abstract class HashTaskExecOps {
+    @javax.inject.Inject abstract org.gradle.process.ExecOperations getExecOps()
 }
