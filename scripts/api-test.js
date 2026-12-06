@@ -60,7 +60,7 @@ async function call(method, path, body, { raw = false } = {}) {
   const staffIn = [
     { id: null, name: "Alice", maxHoursPerWeek: 40, minHoursPerWeek: 0, availability: [true, true, true, true, true, false, false], active: true, role: "SENIOR" },
     { id: null, name: "Bob", maxHoursPerWeek: 24, minHoursPerWeek: 8, availability: [false, true, true, true, true, true, true], active: true, role: "SENIOR" },
-    { id: null, name: "Miu", maxHoursPerWeek: 40, minHoursPerWeek: 0, availability: [true, false, true, false, true, true, true], active: true, role: "SENIOR" },
+    { id: null, name: "Cleo", maxHoursPerWeek: 40, minHoursPerWeek: 0, availability: [true, false, true, false, true, true, true], active: true, role: "SENIOR" },
   ];
   r = await call("PUT", "/api/shift/staff", staffIn);
   c("PUT staff → 3", r.status === 200 && r.json.length === 3, r.json.map((s) => s.id));
@@ -105,10 +105,10 @@ async function call(method, path, body, { raw = false } = {}) {
   const mon = w.assignments.filter((a) => a.dayOfWeek === 0);
   c("Monday (Alice-only available) → Alice", mon.length === 1 && mon[0].staffName === "Alice", mon.map((a) => a.staffName));
   const tue = w.assignments.filter((a) => a.dayOfWeek === 1);
-  // Alice [T,T,T,T,T,F,F] and Bob [F,T,T,T,T,T,T] can do Tue; Miu [T,F,...] cannot → Tue 2 = Alice + Bob
-  c("Tuesday needs 2 → Alice + Bob (Miu unavailable Tue)", tue.length === 2 && !tue.some((a) => a.staffName === "Miu"), tue.map((a) => a.staffName));
+  // Alice [T,T,T,T,T,F,F] and Bob [F,T,T,T,T,T,T] can do Tue; Cleo [T,F,...] cannot → Tue 2 = Alice + Bob
+  c("Tuesday needs 2 → Alice + Bob (Cleo unavailable Tue)", tue.length === 2 && !tue.some((a) => a.staffName === "Cleo"), tue.map((a) => a.staffName));
   const sat = w.assignments.filter((a) => a.dayOfWeek === 5);
-  c("Saturday (Alice off) → Bob or Miu", sat.length === 1 && sat[0].staffName !== "Alice", sat.map((a) => a.staffName));
+  c("Saturday (Alice off) → Bob or Cleo", sat.length === 1 && sat[0].staffName !== "Alice", sat.map((a) => a.staffName));
   c("auto rows are not pinned", w.assignments.every((a) => !a.pinned));
 
   console.log("=== manual pin + validation ===");
@@ -158,7 +158,7 @@ async function call(method, path, body, { raw = false } = {}) {
   r = await call("POST", `/api/shift/auto?weekStart=${week}&seed=1`);
   c("auto with no senior available → slot unfilled, never junior-only", r.json.assigned === 0 && r.json.unfilled === 2 && r.json.week.assignments.length === 0, { assigned: r.json.assigned, unfilled: r.json.unfilled });
   // restore the standard roster + clean this template. replaceAll re-creates rows with NEW ids, so
-  // every id captured earlier (alice/bob/miu) is stale from here on — re-read them.
+  // every id captured earlier (alice/bob/cleo) is stale from here on — re-read them.
   r = await call("PUT", "/api/shift/staff", staffIn);
   alice = r.json.find((x) => x.name === "Alice");
   bob = r.json.find((x) => x.name === "Bob");
@@ -222,7 +222,7 @@ async function call(method, path, body, { raw = false } = {}) {
   const r6 = r.json.violations.filter((v) => v.code === "R6_REST");
   c("R6_REST error for 02:00 → 10:20 (8h20m)", r6.length === 1 && r6[0].message.includes("8h20m"), r.json.violations.map((v) => v.code + ": " + v.message));
   c("previous week's row did not leak into this week (no R2/R3)", !r.json.violations.some((v) => v.code === "R2_DOUBLE_DAY" || v.code === "R3_MAX_HOURS"));
-  // Bob and Miu available → auto-fill must NOT hand Monday's open to Alice (who closed Sunday night)
+  // Bob and Cleo available → auto-fill must NOT hand Monday's open to Alice (who closed Sunday night)
   // Alice's Monday row is pinned (kept by auto). Un-pin it by clearing the week so auto decides freely.
   await call("PUT", `/api/shift/week?weekStart=${week}`, []);
   r = await call("POST", `/api/shift/auto?weekStart=${week}&seed=1`);

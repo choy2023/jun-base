@@ -136,17 +136,17 @@ class OvernightAndRestTest {
     @Test
     void schedulerNeverCreatesARestErrorAndPrefersTheRestedPerson() {
         Staff jun = staff(1, "JUN", 0, 1, 6);
-        Staff miu = staff(2, "MIU", 0, 1, 6);
+        Staff cleo = staff(2, "Cleo", 0, 1, 6);
         ShiftTemplate sunClose = tpl(6, "22:00", "02:00", 1);   // ends Mon 02:00
         ShiftTemplate monOpen = tpl(0, "10:20", "22:00", 1);    // Mon 10:20 — only 8h20m after a close
 
         // JUN is pinned on Sunday's close (previous week), so JUN cannot take Monday's open.
         List<Assignment> existing = List.of(as(jun, sunClose, MON.minusWeeks(1)));
-        Scheduler.Result r = Scheduler.schedule(MON, List.of(monOpen), List.of(jun, miu), existing, new java.util.Random(1));
+        Scheduler.Result r = Scheduler.schedule(MON, List.of(monOpen), List.of(jun, cleo), existing, new java.util.Random(1));
 
         assertThat(r.unfilledSlots()).isEmpty();
         assertThat(r.assignments()).singleElement().satisfies(a -> {
-            assertThat(a.getStaff().getName()).isEqualTo("MIU");
+            assertThat(a.getStaff().getName()).isEqualTo("Cleo");
             assertThat(a.getWeekStart()).isEqualTo(MON);
         });
     }

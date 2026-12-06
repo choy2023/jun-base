@@ -3,11 +3,11 @@
 **Status:** Accepted · **Date:** 2026-12-06
 
 ## Context
-The shop distinguishes four roles: **trial** (new hire, not yet signed off), **junior** (부사수), **senior** (사수), **manager**. The operating rule is not a preference — **at every moment there must be at least one senior or manager on site.** Two juniors, or a junior and a trial, closing alone is the incident the roster must make impossible.
+The shop distinguishes four roles: **trial** (new hire, not yet signed off), **junior**, **senior**, **manager**. The operating rule is not a preference — **at every moment there must be at least one senior or manager on site.** Two juniors, or a junior and a trial, closing alone is the incident the roster must make impossible.
 
 Two design questions:
 
-1. **How is the role stored?** Free text ("Senior", "senior", "사수", " Shift lead") cannot be validated, sorted, or reasoned about. The user's own framing: *the UI should constrain people to valid choices, not accept arbitrary input.* So the role is a closed set with a defined order.
+1. **How is the role stored?** Free text ("Senior", "senior", " Shift lead", a Korean equivalent) cannot be validated, sorted, or reasoned about. The user's own framing: *the UI should constrain people to valid choices, not accept arbitrary input.* So the role is a closed set with a defined order.
 2. **Where is "senior always on site" enforced?** A warning in the violations list is too weak — the whole point is that auto-fill must never produce such a roster. It has to be a hard rule in both the validator (for hand-pinned weeks) and the scheduler (so it refuses the placement), exactly like R6 rest.
 
 ## Decision
@@ -21,7 +21,7 @@ TRIAL(0) < JUNIOR(1) < SENIOR(2) < MANAGER(3)
 - JPA: `@Enumerated(EnumType.STRING)`. Hibernate `validate` only sees the VARCHAR; the CHECK is the real guard against garbage written by hand.
 - Existing rows (V1 schema had no role) default to `JUNIOR`. Migration V3.
 - API: `StaffIn.role` is a required string parsed with `StaffRole.valueOf` → an unknown value is a 400 from the existing `ApiExceptionHandler` (`IllegalArgumentException`), not a 500.
-- UI: a `<select>` with the four options, localised (트라이얼/부사수/사수/매니저). Nothing else can be submitted.
+- UI: a `<select>` with the four options, localised (English / Korean / Japanese each with its own shop vocabulary). Nothing else can be submitted.
 
 Default for a new staff member is `TRIAL` in the UI (safer: a forgotten dropdown cannot silently make a junior into a senior). Existing rows get `JUNIOR` because they were real staff before the field existed and downgrading them to TRIAL would make the R7 rule fire on every past week.
 
