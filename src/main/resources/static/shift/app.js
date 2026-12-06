@@ -36,7 +36,15 @@ async function api(method, path, body) {
     body: body === undefined ? undefined : JSON.stringify(body),
   });
   if (r.status === 401 && !path.startsWith("/api/auth")) { showLogin(); throw new Error("unauthenticated"); }
-  if (!r.ok) { let msg = r.statusText; try { msg = (await r.json()).message || msg; } catch (_) {} throw new Error(msg); }
+  if (!r.ok) {
+    // Prefer the server's own words: ApiExceptionHandler answers {error:"validation", errors:[{field,message}]}.
+    let msg = r.statusText;
+    try {
+      const j = await r.json();
+      msg = j.message || (Array.isArray(j.errors) && j.errors.length ? j.errors.map((e) => e.message).join(" · ") : "") || msg;
+    } catch (_) {}
+    throw new Error(msg);
+  }
   return r.json();
 }
 const API = {
@@ -124,8 +132,17 @@ function wire() {
   // templates
   $("#tpl-form").addEventListener("submit", async (e) => {
     e.preventDefault();
-    const tpl = { dayOfWeek: +$("#tpl-day").value, startTime: $("#tpl-start").value + ":00", endTime: $("#tpl-end").value + ":00",
-      headcount: Math.max(1, +$("#tpl-head").value || 1), label: $("#tpl-label").value.trim() || null, active: true };
+    // Validate here instead of relying on the browser's silent "required/min" blocking — the user deserves a reason.
+    const start = $("#tpl-start").value, end = $("#tpl-end").value;
+    const head = +$("#tpl-head").value;
+    if (!start || !end) { toast(t("tpl.err.needTime", null, "Start and end time are required."), false); return; }
+    if (start >= end) {
+      // v1 is same-day only (ADR-0003). Say so instead of letting the server's 400 look like a bug.
+      toast(t("tpl.err.sameDay", null, "End must be after start — overnight shifts are not supported yet."), false); return;
+    }
+    if (!Number.isInteger(head) || head < 1 || head > 20) { toast(t("tpl.err.head", null, "People must be 1–20."), false); return; }
+    const tpl = { dayOfWeek: +$("#tpl-day").value, startTime: start + ":00", endTime: end + ":00",
+      headcount: head, label: $("#tpl-label").value.trim() || null, active: true };
     try {
       S.templates = await api("PUT", "/api/shift/templates", [...S.templates.map(toTplIn), tpl]);
       $("#tpl-label").value = ""; renderTemplates(); toast(t("tpl.added", null, "Template added.")); loadWeek();

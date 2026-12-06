@@ -7,7 +7,13 @@
   "login.password": "비밀번호",
   "login.submit": "로그인",
   "login.bad": "비밀번호가 틀렸어.",
-  "day.mon": "월", "day.tue": "화", "day.wed": "수", "day.thu": "목", "day.fri": "금", "day.sat": "토", "day.sun": "일",
+  "day.mon": "월",
+  "day.tue": "화",
+  "day.wed": "수",
+  "day.thu": "목",
+  "day.fri": "금",
+  "day.sat": "토",
+  "day.sun": "일",
   "staff.title": "직원",
   "staff.name": "이름",
   "staff.max": "최대 시간/주",
@@ -36,5 +42,8 @@
   "week.noTemplate": "그 요일엔 시프트 템플릿이 없어.",
   "week.filled": "{a}/{b} 채움",
   "week.allGood": "규칙 위반 없음.",
-  "week.issues": "문제 {n}개"
+  "week.issues": "문제 {n}개",
+  "tpl.err.needTime": "시작·종료 시간을 모두 넣어줘.",
+  "tpl.err.sameDay": "종료가 시작보다 뒤여야 해 — 야간 시프트(자정 넘김)는 아직 지원 안 해.",
+  "tpl.err.head": "인원은 1~20 사이여야 해."
 }
