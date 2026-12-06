@@ -80,9 +80,6 @@ public class ShiftService {
         }
         List<ShiftTemplate> kept = new ArrayList<>();
         for (TemplateIn in : input) {
-            if (!in.endTime().isAfter(in.startTime())) {
-                throw new IllegalArgumentException("end_time must be after start_time");
-            }
             ShiftTemplate t = in.id() == null ? new ShiftTemplate() : byId.remove(in.id());
             if (t == null) {
                 throw new EntityNotFoundException("template " + in.id());
@@ -111,7 +108,9 @@ public class ShiftService {
         for (Assignment a : rows) {
             staffById.put(a.getStaff().getId(), a.getStaff());
         }
-        List<RuleValidator.Violation> v = RuleValidator.validate(weekStart, active, rows, staffById);
+        // R6 needs the neighbours: a Sunday close at 02:00 and a Monday open at 10:20 are 8h20m apart.
+        List<Assignment> restWindow = assignmentRepo.findRestWindow(weekStart.minusWeeks(1), weekStart.plusWeeks(1));
+        List<RuleValidator.Violation> v = RuleValidator.validate(weekStart, active, restWindow, staffById);
         int required = active.stream().mapToInt(ShiftTemplate::getHeadcount).sum();
         return new WeekView(weekStart, rows.stream().map(ShiftService::toOut).toList(), v, required, rows.size());
     }
@@ -137,7 +136,7 @@ public class ShiftService {
     /** Auto-fill: keep pinned rows, rebuild the rest. */
     public AutoResultView auto(LocalDate weekStart, long seed) {
         LocalDate monday = mondayOf(weekStart);
-        List<Assignment> existing = assignmentRepo.findAllForWeek(monday);
+        List<Assignment> existing = assignmentRepo.findRestWindow(monday.minusWeeks(1), monday.plusWeeks(1));
         List<ShiftTemplate> active = templateRepo.findByActiveTrueOrderByDayOfWeekAscStartTimeAsc();
         List<Staff> staff = staffRepo.findByActiveTrueOrderByName();
 

@@ -15,20 +15,61 @@ import java.util.Map;
  *  R3 max hours      — weekly minutes must not exceed max_hours_week * 60
  *  R4 min hours      — weekly minutes should reach min_hours_week * 60 (warning, not error)
  *  R5 staffing       — every active template must have exactly headcount assignments (unfilled / overfilled)
+ *  R6 rest            — the gap between the END of one shift and the START of the next for the same person
+ *                       (ADR-0009): < REST_ERROR_HOURS is an error, < REST_WARN_HOURS a warning. Measured on the
+ *                       absolute timeline, so it also catches Sun-night → Mon-morning when the caller passes
+ *                       neighbouring weeks' assignments in.
  */
 public final class RuleValidator {
 
     public enum Severity { ERROR, WARNING }
 
-    public record Violation(String code, Severity severity, String message, Long staffId, Long templateId) {}
+    /**
+     * {@code message} is an English human-readable fallback; the client renders from {@code code} + the
+     * structured fields so it can localise (KO/JA) without parsing English prose.
+     * {@code detail} carries the numbers a template needs, keyed per code: hours (R3/R4), need/have (R5),
+     * fromDay/toDay/fromTime/toTime/gapMinutes (R6).
+     */
+    public record Violation(String code, Severity severity, String message, Long staffId, Long templateId,
+                            String staffName, java.util.Map<String, Object> detail) {
+
+        public Violation(String code, Severity severity, String message, Long staffId, Long templateId) {
+            this(code, severity, message, staffId, templateId, null, java.util.Map.of());
+        }
+
+        public static Violation of(String code, Severity severity, String message, Long staffId, Long templateId,
+                                   String staffName, java.util.Map<String, Object> detail) {
+            return new Violation(code, severity, message, staffId, templateId, staffName, detail);
+        }
+    }
+
+    /** Below this many hours between shifts is a hard error (ADR-0009). Tune per shop. */
+    public static final int REST_ERROR_HOURS = 10;
+    /** Below this many hours is a warning — allowed, but the scheduler avoids it when it can. */
+    public static final int REST_WARN_HOURS = 12;
 
     private RuleValidator() {}
 
+    /**
+     * @param assignments may contain rows from neighbouring weeks; only rows whose weekStart equals
+     *                    {@code weekStart} are evaluated for R1–R5, while R6 (rest) looks at all of them so a
+     *                    Sunday-night → Monday-morning collision across the boundary is caught (ADR-0009).
+     */
     public static List<Violation> validate(LocalDate weekStart,
                                            List<ShiftTemplate> templates,
                                            List<Assignment> assignments,
                                            Map<Long, Staff> staffById) {
         List<Violation> out = new ArrayList<>();
+        // R6 — every pair of the same person's shifts, on the absolute timeline (so overnight and week
+        // boundaries are just timestamps). Sorted per person so only neighbours need checking.
+        out.addAll(restViolations(assignments));
+        List<Assignment> thisWeek = new ArrayList<>();
+        for (Assignment a : assignments) {
+            if (weekStart.equals(a.getWeekStart())) {
+                thisWeek.add(a);
+            }
+        }
+        assignments = thisWeek;
 
         // minutes per staff
         Map<Long, Integer> minutes = new HashMap<>();
@@ -44,15 +85,17 @@ public final class RuleValidator {
 
             // R1
             if (!s.availableOn(t.getDayOfWeek())) {
-                out.add(new Violation("R1_AVAILABILITY", Severity.ERROR,
-                        s.getName() + " is not available on " + weekday(t.getDayOfWeek()), s.getId(), t.getId()));
+                out.add(Violation.of("R1_AVAILABILITY", Severity.ERROR,
+                        s.getName() + " is not available on " + weekday(t.getDayOfWeek()), s.getId(), t.getId(), s.getName(),
+                        java.util.Map.of("day", t.getDayOfWeek(),"label", t.getLabel() == null ? "" : t.getLabel())));
             }
             // R2
             String key = s.getId() + ":" + t.getDayOfWeek();
             perDay.merge(key, 1, Integer::sum);
             if (perDay.get(key) > 1) {
-                out.add(new Violation("R2_DOUBLE_DAY", Severity.ERROR,
-                        s.getName() + " has more than one shift on " + weekday(t.getDayOfWeek()), s.getId(), t.getId()));
+                out.add(Violation.of("R2_DOUBLE_DAY", Severity.ERROR,
+                        s.getName() + " has more than one shift on " + weekday(t.getDayOfWeek()), s.getId(), t.getId(), s.getName(),
+                        java.util.Map.of("day", t.getDayOfWeek())));
             }
             minutes.merge(s.getId(), m, Integer::sum);
             perTemplate.merge(t.getId(), 1, Integer::sum);
@@ -62,30 +105,87 @@ public final class RuleValidator {
         for (Staff s : staffById.values()) {
             int mins = minutes.getOrDefault(s.getId(), 0);
             if (mins > s.getMaxHoursPerWeek() * 60) {
-                out.add(new Violation("R3_MAX_HOURS", Severity.ERROR,
+                out.add(Violation.of("R3_MAX_HOURS", Severity.ERROR,
                         String.format("%s: %.1fh exceeds max %.0fh", s.getName(), mins / 60.0, (double) s.getMaxHoursPerWeek()),
-                        s.getId(), null));
+                        s.getId(), null, s.getName(), java.util.Map.of("hours", mins / 60.0, "limit", s.getMaxHoursPerWeek())));
             }
             if (s.getMinHoursPerWeek() > 0 && mins > 0 && mins < s.getMinHoursPerWeek() * 60) {
-                out.add(new Violation("R4_MIN_HOURS", Severity.WARNING,
+                out.add(Violation.of("R4_MIN_HOURS", Severity.WARNING,
                         String.format("%s: %.1fh below min %.0fh", s.getName(), mins / 60.0, (double) s.getMinHoursPerWeek()),
-                        s.getId(), null));
+                        s.getId(), null, s.getName(), java.util.Map.of("hours", mins / 60.0, "limit", s.getMinHoursPerWeek())));
             }
         }
+
+
 
         // R5
         for (ShiftTemplate t : templates) {
             int need = t.getHeadcount();
             int have = perTemplate.getOrDefault(t.getId(), 0);
-            if (have < need) {
-                out.add(new Violation("R5_UNDERSTAFFED", Severity.ERROR,
-                        String.format("%s %s needs %d, has %d", weekday(t.getDayOfWeek()), label(t), need, have), null, t.getId()));
-            } else if (have > need) {
-                out.add(new Violation("R5_OVERSTAFFED", Severity.WARNING,
-                        String.format("%s %s needs %d, has %d", weekday(t.getDayOfWeek()), label(t), need, have), null, t.getId()));
+            if (have < need || have > need) {
+                Map<String, Object> d = new java.util.LinkedHashMap<>();
+                d.put("day", t.getDayOfWeek());
+                d.put("label", t.getLabel() == null ? "" : t.getLabel());
+                d.put("startTime", t.getStartTime().toString());
+                d.put("endTime", t.getEndTime().toString());
+                d.put("overnight", t.endsNextDay());
+                d.put("need", need);
+                d.put("have", have);
+                String prose = String.format("%s %s needs %d, has %d", weekday(t.getDayOfWeek()), label(t), need, have);
+                out.add(Violation.of(have < need ? "R5_UNDERSTAFFED" : "R5_OVERSTAFFED",
+                        have < need ? Severity.ERROR : Severity.WARNING, prose, null, t.getId(), null, d));
             }
         }
         return out;
+    }
+
+    /** Gap in minutes from the END of {@code earlier} to the START of {@code later}; negative if they overlap. */
+    public static long restMinutes(Assignment earlier, Assignment later) {
+        ShiftTemplate te = earlier.getTemplate(), tl = later.getTemplate();
+        var eEnd = te.endDateTime(earlier.getWeekStart());
+        var lStart = tl.startDateTime(later.getWeekStart());
+        return java.time.Duration.between(eEnd, lStart).toMinutes();
+    }
+
+    /**
+     * R6. For each staff member, sort shifts by start time and check each consecutive pair. Non-consecutive
+     * pairs are always further apart than the consecutive ones *unless shifts overlap* — and an overlap is
+     * itself a negative gap on the consecutive pair, so it is reported there.
+     */
+    public static List<Violation> restViolations(List<Assignment> assignments) {
+        List<Violation> out = new ArrayList<>();
+        Map<Long, List<Assignment>> byStaff = new HashMap<>();
+        for (Assignment a : assignments) {
+            byStaff.computeIfAbsent(a.getStaff().getId(), k -> new ArrayList<>()).add(a);
+        }
+        for (List<Assignment> list : byStaff.values()) {
+            list.sort(java.util.Comparator.comparing(a -> a.getTemplate().startDateTime(a.getWeekStart())));
+            for (int i = 1; i < list.size(); i++) {
+                Assignment prev = list.get(i - 1), next = list.get(i);
+                long gap = restMinutes(prev, next);
+                String who = next.getStaff().getName();
+                if (gap < REST_WARN_HOURS * 60L) {
+                    Map<String, Object> d = new java.util.LinkedHashMap<>();
+                    d.put("fromDay", prev.getTemplate().getDayOfWeek());
+                    d.put("fromTime", prev.getTemplate().getStartTime().toString());
+                    d.put("toDay", next.getTemplate().getDayOfWeek());
+                    d.put("toTime", next.getTemplate().getStartTime().toString());
+                    d.put("gapMinutes", gap);
+                    boolean hard = gap < REST_ERROR_HOURS * 60L;
+                    String prose = String.format("%s: only %s between %s %s and %s %s", who, fmtGap(gap),
+                            weekday(prev.getTemplate().getDayOfWeek()), prev.getTemplate().getStartTime(),
+                            weekday(next.getTemplate().getDayOfWeek()), next.getTemplate().getStartTime());
+                    out.add(Violation.of(hard ? "R6_REST" : "R6_REST_SHORT", hard ? Severity.ERROR : Severity.WARNING,
+                            prose, next.getStaff().getId(), next.getTemplate().getId(), who, d));
+                }
+            }
+        }
+        return out;
+    }
+
+    private static String fmtGap(long minutes) {
+        if (minutes < 0) return "overlapping shifts";
+        return String.format("%dh%02dm", minutes / 60, minutes % 60);
     }
 
     /** Weekly minutes per staff id. */

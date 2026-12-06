@@ -20,6 +20,20 @@ public interface AssignmentRepository extends JpaRepository<Assignment, Long> {
            """)
     List<Assignment> findAllForWeek(@Param("week") LocalDate week);
 
+    /**
+     * Three weeks centred on {@code week} with staff + template fetched — enough for R6 (rest) to see a
+     * Sunday-night close from the previous week and a Monday open in this one (ADR-0009).
+     */
+    @Query("""
+           select a from Assignment a
+           join fetch a.staff s
+           join fetch a.template t
+           where a.weekStart between :weekMinus1 and :weekPlus1
+           order by a.weekStart, t.dayOfWeek, t.startTime, s.name
+           """)
+    List<Assignment> findRestWindow(@Param("weekMinus1") LocalDate weekMinus1,
+                                    @Param("weekPlus1") LocalDate weekPlus1);
+
     Optional<Assignment> findByWeekStartAndStaffIdAndTemplateId(LocalDate weekStart, Long staffId, Long templateId);
 
     void deleteByWeekStart(LocalDate weekStart);

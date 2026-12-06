@@ -20,8 +20,14 @@ import java.util.Set;
  *        - weekly minutes so far (fairness: spread hours)
  *        - then distance from that person's min hours (prefer people still under their minimum)
  *        - then id (stable tie-break)
- *      Eligible = active, available that weekday, no shift that day yet, and does not exceed max hours.
+ *      Eligible = active, available that weekday, no shift that day yet, does not exceed max hours, and
+ *      does not create a rest violation (R6 hard: < REST_ERROR_HOURS from an adjacent shift, ADR-0009).
+ *        - among tied candidates, prefer the one whose placement leaves the largest rest gap (R6 soft: < REST_WARN_HOURS)
  *   4. Slots with no eligible candidate are reported as unfilled; the manager resolves them by hand.
+ *
+ * Rest is checked on the absolute timeline via Assignment.weekStart, so `existing` may include pinned rows from
+ * the PREVIOUS week (their Sunday-night close must not collide with this Monday's open). Only rows whose
+ * weekStart equals the week being built count toward minutes / one-per-day / template fill.
  *
  * Why not an ILP/CP solver: 15 staff × 4 weeks solves in microseconds here, the result is explainable
  * ("we picked X because they had the fewest hours and were available"), and no dependency is needed.
@@ -47,14 +53,22 @@ public final class Scheduler {
         Map<Long, Set<Integer>> daysWorked = new HashMap<>();  // staffId → set of weekdays
         Map<Long, Integer> filledByTemplate = new HashMap<>(); // templateId → already assigned count
         List<Assignment> result = new ArrayList<>();
+        Map<Long, List<Assignment>> placedByStaff = new HashMap<>(); // staffId → every shift that affects rest (any week)
 
         for (Assignment a : existing) {
+            boolean thisWeek = weekStart.equals(a.getWeekStart());
+            if (!thisWeek) {
+                // neighbouring-week context only: it constrains rest, never minutes/days/fill
+                placedByStaff.computeIfAbsent(a.getStaff().getId(), k -> new ArrayList<>()).add(a);
+                continue;
+            }
             // only pinned (manual) rows survive an auto-run; auto rows are rebuilt from scratch
             if (a.isPinned()) {
                 result.add(a);
                 minutes.merge(a.getStaff().getId(), a.getTemplate().minutes(), Integer::sum);
                 daysWorked.computeIfAbsent(a.getStaff().getId(), k -> new HashSet<>()).add(a.getTemplate().getDayOfWeek());
                 filledByTemplate.merge(a.getTemplate().getId(), 1, Integer::sum);
+                placedByStaff.computeIfAbsent(a.getStaff().getId(), k -> new ArrayList<>()).add(a);
             }
         }
 
@@ -72,7 +86,7 @@ public final class Scheduler {
         for (ShiftTemplate t : activeTemplates) {
             int n = 0;
             for (Staff s : activeStaff) {
-                if (eligible(s, t, minutes, daysWorked)) {
+                if (eligible(s, t, weekStart, minutes, daysWorked, placedByStaff)) {
                     n++;
                 }
             }
@@ -89,19 +103,26 @@ public final class Scheduler {
             Staff best = null;
             int bestScore = Integer.MAX_VALUE;
             int bestGap = Integer.MAX_VALUE;
+            int bestMinGap = Integer.MIN_VALUE;
             List<Staff> tied = new ArrayList<>();
             for (Staff s : activeStaff) {
-                if (!eligible(s, t, minutes, daysWorked)) {
+                if (!eligible(s, t, weekStart, minutes, daysWorked, placedByStaff)) {
                     continue;
                 }
                 int score = minutes.getOrDefault(s.getId(), 0);
                 int gap = s.getMinHoursPerWeek() * 60 - score; // positive = still under minimum → prefer
-                if (score < bestScore || (score == bestScore && gap > bestGap)) {
+                // R6 soft: the tightest rest this placement would leave (capped at the warn threshold — anything
+                // above is equally "fine"). Compared BEFORE min-hours: a tired person is worse than an under-hour person.
+                int rest = (int) Math.min(RuleValidator.REST_WARN_HOURS * 60L, minRestAfter(s, t, weekStart, placedByStaff));
+                if (score < bestScore
+                        || (score == bestScore && rest > bestMinGap)
+                        || (score == bestScore && rest == bestMinGap && gap > bestGap)) {
                     best = s;
                     bestScore = score;
                     bestGap = gap;
+                    bestMinGap = rest;
                     tied.clear();
-                } else if (score == bestScore && gap == bestGap) {
+                } else if (score == bestScore && rest == bestMinGap && gap == bestGap) {
                     tied.add(s);
                 }
             }
@@ -122,12 +143,16 @@ public final class Scheduler {
             result.add(a);
             minutes.merge(best.getId(), t.minutes(), Integer::sum);
             daysWorked.computeIfAbsent(best.getId(), k -> new HashSet<>()).add(t.getDayOfWeek());
+            placedByStaff.computeIfAbsent(best.getId(), k -> new ArrayList<>()).add(a);
         }
 
-        return new Result(result, unfilled, result.size() - (int) existing.stream().filter(Assignment::isPinned).count());
+        int pinnedThisWeek = (int) result.stream().filter(Assignment::isPinned).count();
+        return new Result(result, unfilled, result.size() - pinnedThisWeek);
     }
 
-    private static boolean eligible(Staff s, ShiftTemplate t, Map<Long, Integer> minutes, Map<Long, Set<Integer>> daysWorked) {
+    private static boolean eligible(Staff s, ShiftTemplate t, LocalDate weekStart,
+                                    Map<Long, Integer> minutes, Map<Long, Set<Integer>> daysWorked,
+                                    Map<Long, List<Assignment>> placedByStaff) {
         if (!s.isActive() || !s.availableOn(t.getDayOfWeek())) {
             return false;
         }
@@ -135,6 +160,30 @@ public final class Scheduler {
             return false;
         }
         int projected = minutes.getOrDefault(s.getId(), 0) + t.minutes();
-        return projected <= s.getMaxHoursPerWeek() * 60;
+        if (projected > s.getMaxHoursPerWeek() * 60) {
+            return false;
+        }
+        // R6 hard: refuse any placement that would leave less than REST_ERROR_HOURS on either side.
+        return minRestAfter(s, t, weekStart, placedByStaff) >= RuleValidator.REST_ERROR_HOURS * 60L;
+    }
+
+    /** Smallest gap (minutes) between the proposed shift and any of this person's existing shifts; MAX if none. */
+    private static long minRestAfter(Staff s, ShiftTemplate t, LocalDate weekStart, Map<Long, List<Assignment>> placedByStaff) {
+        List<Assignment> mine = placedByStaff.get(s.getId());
+        if (mine == null || mine.isEmpty()) {
+            return Long.MAX_VALUE;
+        }
+        Assignment probe = new Assignment();
+        probe.setWeekStart(weekStart);
+        probe.setTemplate(t);
+        long min = Long.MAX_VALUE;
+        for (Assignment a : mine) {
+            // gap is measured end→start in chronological order
+            long gap = a.getTemplate().startDateTime(a.getWeekStart()).isBefore(t.startDateTime(weekStart))
+                    ? RuleValidator.restMinutes(a, probe)
+                    : RuleValidator.restMinutes(probe, a);
+            min = Math.min(min, gap);
+        }
+        return min;
     }
 }

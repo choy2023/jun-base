@@ -17,6 +17,8 @@ import lombok.NoArgsConstructor;
 import lombok.Setter;
 
 import java.time.Duration;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.Instant;
 import java.time.LocalTime;
 
@@ -46,7 +48,11 @@ public class ShiftTemplate {
     @Column(name = "start_time", nullable = false)
     private LocalTime startTime;
 
-    /** Must be after startTime (same-day shifts only in v1 — no overnight). Enforced by a DB CHECK too. */
+    /**
+     * end_time <= start_time means the shift ends the NEXT day (ADR-0009). "22:00–02:00" is one 4h shift
+     * that starts on day_of_week; equal times is a 24h shift. Nothing legitimate ends at its own start
+     * on the same day, so the encoding is unambiguous without a boolean column.
+     */
     @NotNull
     @Column(name = "end_time", nullable = false)
     private LocalTime endTime;
@@ -82,9 +88,27 @@ public class ShiftTemplate {
         updatedAt = Instant.now();
     }
 
-    /** Shift length in minutes (0 if misconfigured). */
+    /** true when this shift crosses midnight (end_time <= start_time). */
+    public boolean endsNextDay() {
+        return !endTime.isAfter(startTime);
+    }
+
+    /** Shift length in minutes, including the +24h for overnight shifts. Never negative. */
     public int minutes() {
         long m = Duration.between(startTime, endTime).toMinutes();
-        return m < 0 ? 0 : (int) m;
+        if (m <= 0) {
+            m += 24 * 60;
+        }
+        return (int) m;
+    }
+
+    /** The instant this shift starts, for the week whose Monday is {@code weekStart}. */
+    public LocalDateTime startDateTime(LocalDate weekStart) {
+        return weekStart.plusDays(dayOfWeek).atTime(startTime);
+    }
+
+    /** The instant this shift ends — next calendar day for overnight shifts. The ONLY place the +1 day lives. */
+    public LocalDateTime endDateTime(LocalDate weekStart) {
+        return startDateTime(weekStart).plusMinutes(minutes());
     }
 }
