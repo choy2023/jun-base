@@ -136,3 +136,16 @@ header.top { flex-wrap: wrap; gap: 10px; }
 #day-dialog input[type=radio] { margin: 0; }
 #day-dialog > form > label { display: flex; flex-direction: column; align-items: stretch; gap: 4px; }
 #day-dialog > form > label input { width: 100%; }
+
+/* ---- read-only mode (ADR-0012): viewing is public; controls are hidden until sign-in ---- */
+body.readonly .edit-only { display: none !important; }
+body.readonly .wg-day { cursor: default; }
+body.readonly .wg-day:hover { color: inherit; }
+body.readonly .wg-cell { cursor: default; }
+.readonly-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; margin: 0 0 16px; padding: 10px 14px;
+  border: 1px solid var(--accent); border-radius: 10px; background: color-mix(in srgb, var(--accent) 8%, var(--bg-card)); font-size: 14px; }
+.readonly-bar[hidden] { display: none; }
+.inline-login { display: flex; align-items: center; gap: 8px; margin: 0; }
+.inline-login input { width: 180px; margin: 0; }
+.inline-login .status { margin: 0; }
+.empty-slot { color: var(--text-dim); opacity: .45; font-size: 16px; line-height: 1; }

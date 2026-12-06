@@ -28,7 +28,14 @@ async function call(method, path, body, { raw = false } = {}) {
 (async () => {
   console.log("=== auth ===");
   let r = await call("GET", "/api/shift/staff");
-  c("unauthenticated GET /api/shift/staff → 401", r.status === 401);
+  c("unauthenticated GET /api/shift/staff → 200 (public read, ADR-0012)", r.status === 200, r.status);
+  r = await call("PUT", "/api/shift/staff", []);
+  c("unauthenticated PUT /api/shift/staff → 401", r.status === 401, r.status);
+  r = await call("GET", "/api/shift/week?date=2026-12-07");
+  c("unauthenticated GET /api/shift/week → 200", r.status === 200, r.status);
+  r = await call("GET", "/api/shift/ics?weekStart=2026-12-07", undefined, { raw: true });
+  c("unauthenticated GET /api/shift/ics → 200 text/calendar", r.status === 200 && /text\/calendar/.test(r.headers.get("content-type") || ""), r.status);
+  r = await call("GET", "/api/shift/staff");
   r = await call("GET", "/api/auth/me");
   c("/me → authenticated=false", r.json.authenticated === false);
   c("GET /me (CSRF filter runs) issues XSRF-TOKEN cookie", xsrf.length > 10, xsrf ? "yes" : "no");
@@ -241,7 +248,11 @@ async function call(method, path, body, { raw = false } = {}) {
   r = await call("POST", "/api/auth/logout", {});
   c("logout → 200", r.status === 200);
   r = await call("GET", "/api/shift/staff");
-  c("after logout → 401", r.status === 401);
+  c("after logout: GET still 200 (public read)", r.status === 200, r.status);
+  r = await call("PUT", "/api/shift/staff", []);
+  c("after logout: PUT → 401 again", r.status === 401, r.status);
+  r = await call("GET", "/api/auth/me");
+  c("after logout: /me says not authenticated", r.status === 200 && r.json.authenticated === false, r.json);
 
   const passed = checks.filter((x) => x[1]).length;
   console.log(`\n${passed}/${checks.length} passed`);

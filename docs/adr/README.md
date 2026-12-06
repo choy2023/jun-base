@@ -17,3 +17,4 @@ Format: **Context → Options → Decision → Consequences**. Each file is ~30 
 | [0009](0009-overnight-shifts-and-minimum-rest.md) | Overnight shifts (end ≤ start → next day) and a 10h/12h minimum-rest rule | Accepted |
 | [0010](0010-staff-roles-and-senior-coverage.md) | Staff roles are an enum; a senior must be on site for every shift | Accepted |
 | [0011](0011-day-notes-and-closed-days.md) | Day notes: a date can be closed, and the roster respects it | Accepted |
+| [0012](0012-public-read-manager-write.md) | Viewing is public; writing is manager-only | Accepted |

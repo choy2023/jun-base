@@ -30,31 +30,28 @@
     </nav>
     <div class="spacer"></div>
     <div id="lang-sw"></div>
+    <button class="btn sm edit-only" id="btn-logout" data-i18n="login.logout">Sign out</button>
     <button class="icon-btn" id="theme-btn" title="Toggle theme" aria-label="Toggle theme">◐</button>
   </header>
 
-  <!-- ===================== login ===================== -->
-  <main id="view-login" class="container narrow" hidden>
-    <section class="card">
-      <h1 data-i18n="login.title">Sign in</h1>
-      <p class="muted" data-i18n="login.lead">This tool holds staff data, so it is password-protected.</p>
-      <form id="login-form" autocomplete="on">
-        <label for="pw" data-i18n="login.password">Password</label>
-        <input id="pw" type="password" autocomplete="current-password" required>
-        <button type="submit" class="btn primary" data-i18n="login.submit">Sign in</button>
-        <span id="login-status" class="status" role="status"></span>
-      </form>
-    </section>
-  </main>
-
   <!-- ===================== app ===================== -->
   <main id="view-app" class="container" hidden>
+  <!-- ===================== read-only banner (ADR-0012): viewing is public; sign in to edit ===================== -->
+  <div id="readonly-bar" class="readonly-bar" hidden>
+    <span data-i18n="login.readonly">Read-only — sign in to edit the roster.</span>
+    <form id="login-form" class="inline-login" autocomplete="on">
+      <input id="pw" type="password" autocomplete="current-password" data-i18n-ph="login.passwordPh" placeholder="Password" aria-label="Password" required>
+      <button type="submit" class="btn sm primary" data-i18n="login.submit">Sign in</button>
+      <span id="login-status" class="status" role="status"></span>
+    </form>
+  </div>
+
     <div class="grid-main">
       <aside class="side">
         <div class="card">
           <h2 data-i18n="staff.title">Staff</h2>
           <div id="staff-list"></div>
-          <form id="staff-form" class="stack">
+          <form id="staff-form" class="stack edit-only">
             <input id="staff-name" data-i18n-ph="staff.name" placeholder="Name" maxlength="60" required>
             <div class="row">
               <label><span data-i18n="staff.max">Max h/wk</span><input id="staff-max" type="number" min="0" max="80" value="40"></label>
@@ -77,7 +74,7 @@
           <h2 data-i18n="tpl.title">Shift templates</h2>
           <p class="muted small" data-i18n="tpl.lead">Recurring weekly requirement. Same-day shifts only.</p>
           <div id="tpl-list"></div>
-          <form id="tpl-form" class="stack">
+          <form id="tpl-form" class="stack edit-only">
             <select id="tpl-day"></select>
             <div class="row">
               <label><span data-i18n="tpl.start">Start</span><input id="tpl-start" type="time" value="09:00" required></label>
@@ -104,10 +101,10 @@
               </div>
             </div>
             <div class="row">
-              <button class="btn" id="btn-auto" data-i18n="week.auto">Auto-fill</button>
-              <button class="btn" id="btn-reroll" data-i18n="week.reroll">↻ Re-roll</button>
+              <button class="btn edit-only" id="btn-auto" data-i18n="week.auto">Auto-fill</button>
+              <button class="btn edit-only" id="btn-reroll" data-i18n="week.reroll">↻ Re-roll</button>
               <button class="btn" id="btn-ics" data-i18n="week.ics">ICS</button>
-              <button class="btn danger" id="btn-clear" data-i18n="week.clear">Clear</button>
+              <button class="btn danger edit-only" id="btn-clear" data-i18n="week.clear">Clear</button>
             </div>
           </div>
           <div id="week-summary" class="summary"></div>

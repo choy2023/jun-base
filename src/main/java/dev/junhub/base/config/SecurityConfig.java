@@ -16,6 +16,7 @@ import org.springframework.security.web.context.SecurityContextRepository;
 import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
 import org.springframework.security.web.csrf.CsrfToken;
 import org.springframework.security.web.csrf.CsrfTokenRequestAttributeHandler;
+import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
@@ -81,6 +82,9 @@ public class SecurityConfig {
                         }))
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers("/api/auth/login", "/api/auth/me").permitAll()
+                        // Read is public (ADR-0012): anyone can view the roster — this is a portfolio piece and the shop
+                        // week is not secret. Every write (PUT/POST/DELETE) stays manager-only.
+                        .requestMatchers(HttpMethod.GET, "/api/shift/**").permitAll()
                         .requestMatchers("/api/**").hasRole("MANAGER")
                         // Everything that is not /api/** is a static asset (HTML/JS/CSS/JSON dictionaries) and carries no data;
                         // the SPA gates itself on /api/auth/me. Simpler and safer than maintaining a growing allow-list.

@@ -12,7 +12,7 @@ const DAY_KEY = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
 
 // ------------------------------------------------------------------ state
 const S = {
-  staff: [], templates: [], week: null, weekDate: monday(new Date()),
+  staff: [], templates: [], week: null, weekDate: monday(new Date()), canEdit: false,
   dragStaffId: null, seed: 1,
 };
 function monday(d) {
@@ -93,30 +93,40 @@ async function boot() {
     r.dataset.theme = next; try { localStorage.setItem("jun-theme", next); } catch (_) {}
   });
   wire();
+  // Read is public (ADR-0012): the roster is always shown. Without a session the app runs read-only and a
+  // banner offers sign-in; writes stay manager-only on the server, so hiding controls is UX, not security.
   try {
     const me = await API.me();
-    if (me.authenticated) await enterApp(); else showLogin();
-  } catch (e) { showLogin(); }
+    S.canEdit = !!me.authenticated;
+  } catch (e) { S.canEdit = false; }
+  await enterApp();
 }
 
-function showLogin() {
-  $("#view-app").hidden = true; $("#view-login").hidden = false; $("#pw").focus();
-}
 async function enterApp() {
-  $("#view-login").hidden = true; $("#view-app").hidden = false;
+  $("#view-app").hidden = false;
   $("#week-date").value = iso(S.weekDate);
   await Promise.all([loadStaff(), loadTemplates(), loadWeek()]);
   renderAll();
+  applyMode();
+}
+
+/** Toggle every editing control based on S.canEdit. Called on boot and after login/logout. */
+function applyMode() {
+  document.body.classList.toggle("readonly", !S.canEdit);
+  const bar = $("#readonly-bar");
+  bar.hidden = S.canEdit;
+  $("#login-status").textContent = "";
 }
 
 // ------------------------------------------------------------------ wire events
 function wire() {
+  $("#btn-logout").addEventListener("click", async () => { try { await API.logout(); S.canEdit = false; applyMode(); renderAll(); toast(t("login.loggedOut", null, "Signed out — read-only.")); } catch (e) { toast(e.message, false); } });
   $("#login-form").addEventListener("submit", async (e) => {
     e.preventDefault();
     try {
       await API.login($("#pw").value);
       $("#pw").value = ""; $("#login-status").textContent = "";
-      await enterApp();
+      S.canEdit = true; applyMode(); renderAll();
     } catch (err) {
       $("#login-status").innerHTML = `<span class="err">${esc(t("login.bad", null, "Wrong password."))}</span>`;
     }
@@ -217,7 +227,7 @@ function wire() {
   // ---- day notes (ADR-0011): click a date in the header → dialog; CLOSED removes that day's shifts
   let dayDialogDate = null;
   $("#week-grid").addEventListener("click", (e) => {
-    const h = e.target.closest(".wg-day[data-date]"); if (!h) return;
+    const h = e.target.closest(".wg-day[data-date]"); if (!h || !S.canEdit) return;
     dayDialogDate = h.dataset.date;
     const n = (S.week.dayNotes || []).find((x) => x.day === dayDialogDate);
     const dowIdx = (new Date(dayDialogDate + "T00:00").getDay() + 6) % 7; // Mon = 0
@@ -316,13 +326,13 @@ function renderStaff() {
     <div class="item ${s.active ? "" : "inactive"}" data-id="${s.id}">
       <div class="item-main">
         <b>${esc(s.name)}</b>
-        <select class="role-pick ${s.role === "SENIOR" || s.role === "MANAGER" ? "is-senior" : ""}" data-act="role" data-id="${s.id}" title="${esc(t("staff.role", null, "Role"))}" aria-label="${esc(t("staff.role", null, "Role"))}">
+        <select class="role-pick ${s.role === "SENIOR" || s.role === "MANAGER" ? "is-senior" : ""}" data-act="role" data-id="${s.id}" ${S.canEdit ? "" : "disabled"} title="${esc(t("staff.role", null, "Role"))}" aria-label="${esc(t("staff.role", null, "Role"))}">
           ${ROLES.map((r) => `<option value="${r}" ${r === s.role ? "selected" : ""}>${esc(t("role." + r, null, r))}${r === "SENIOR" || r === "MANAGER" ? " ★" : ""}</option>`).join("")}
         </select>
         <span class="muted small">${s.maxHoursPerWeek}h ${s.minHoursPerWeek ? `· min ${s.minHoursPerWeek}h` : ""}</span>
         <span class="avail">${DAY.map((d, i) => `<i class="${s.availability[i] ? "on" : ""}" title="${d}">${d[0]}</i>`).join("")}</span>
       </div>
-      <div class="item-act">
+      <div class="item-act edit-only">
         <button class="icon-btn sm" data-act="toggle" title="${s.active ? "Deactivate" : "Activate"}">${s.active ? "⏸" : "▶"}</button>
         <button class="icon-btn sm danger" data-act="del" title="Remove">✕</button>
       </div>
@@ -340,7 +350,7 @@ function renderTemplates() {
       ${list.map((x) => `
         <div class="item ${x.active ? "" : "inactive"}" data-id="${x.id}">
           <div class="item-main"><b>${tRange(x)}</b>${x.label ? `<span class="muted small">${esc(x.label)}</span>` : ""}</div>
-          <div class="item-act">
+          <div class="item-act edit-only">
             <button class="icon-btn sm" data-act="head" data-d="-1">−</button><span class="mono">${x.headcount}</span><button class="icon-btn sm" data-act="head" data-d="1">+</button>
             <button class="icon-btn sm danger" data-act="del">✕</button>
           </div>
@@ -382,7 +392,7 @@ function renderWeek() {
     }).join("")}</div>
     ${S.staff.filter((s) => s.active).map((s) => `
       <div class="wg-row" data-sid="${s.id}">
-        <div class="wg-name" draggable="true" data-dragstaff="${s.id}" title="Drag to a day">
+        <div class="wg-name" draggable="${S.canEdit}" data-dragstaff="${s.id}" title="${S.canEdit ? "Drag to a day" : ""}">
           <b>${esc(s.name)}</b>
           <span class="muted small mono ${mins[s.id] > s.maxHoursPerWeek * 60 ? "over" : ""}">${mins[s.id] ? hhmm(mins[s.id]) : "–"} / ${s.maxHoursPerWeek}h</span>
         </div>
@@ -392,8 +402,8 @@ function renderWeek() {
           const closed = (dayNote[iso(addDays(S.weekDate, dow))] || {}).kind === "CLOSED";
           return `<div class="wg-cell ${available ? "" : "off"} ${closed ? "closed" : ""} ${cell.length > 1 ? "multi" : ""}" data-dow="${dow}" data-sid="${s.id}">
             ${cell.map((a) => `<span class="shift ${a.pinned ? "pin" : ""}" title="${esc(a.label || "")} ${tRangePlain(a)}">
-              <i>${tRange(a)}</i>${a.pinned ? " 📌" : ""}<button class="rm" data-rm="${a.id}" title="Remove">×</button></span>`).join("")}
-            ${available && !closed && cell.length === 0 ? `<button class="add" data-add="${dow}" title="Add shift">+</button>` : ""}
+              <i>${tRange(a)}</i>${a.pinned ? " 📌" : ""}${S.canEdit ? `<button class="rm" data-rm="${a.id}" title="Remove">×</button>` : ""}</span>`).join("")}
+            ${available && !closed && cell.length === 0 ? (S.canEdit ? `<button class="add" data-add="${dow}" title="Add shift">+</button>` : `<span class="empty-slot" aria-hidden="true">·</span>`) : ""}
             ${closed && cell.length === 0 ? `<span class="closed-x" title="${esc(t("day.closedHint", null, "Closed — no shifts"))}">✕</span>` : ""}
           </div>`;
         }).join("")}

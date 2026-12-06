@@ -88,5 +88,9 @@
   "day.confirmClose": "{date} を休業にする？その日のシフト {n} 件が削除されます。",
   "day.reopened": "通常テンプレートに戻しました。",
   "day.closedRemoved": "休業 — シフト {n} 件を削除。",
-  "day.saved": "保存しました。"
+  "day.saved": "保存しました。",
+  "login.readonly": "閲覧のみ — 編集するにはログインしてください。",
+  "login.passwordPh": "パスワード",
+  "login.logout": "ログアウト",
+  "login.loggedOut": "ログアウト — 閲覧のみ。"
 }

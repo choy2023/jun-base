@@ -2,7 +2,7 @@
 
 The stateful cousin of [jun-hub](https://github.com/choy2023/jun-hub). jun-hub is static tools that finish in the browser with no build step and no server; **jun-base is the same idea for tools that need a server and a database** — one small Spring Boot app, one PostgreSQL, one deploy.
 
-**Live:** [junhub.dev/base](https://junhub.dev/base) — a small landing page listing the tools; the first one is the [Shift Planner](https://junhub.dev/base/shift/) (password-protected — it holds staff data). The landing mirrors jun-hub's registry pattern (`static/landing.js`), so a new tool is one entry there plus a folder.
+**Live:** [junhub.dev/base](https://junhub.dev/base) — a small landing page listing the tools; the first one is the [Shift Planner](https://junhub.dev/base/shift/) — **open to view, no login**; editing needs the manager password (ADR-0012). The landing mirrors jun-hub's registry pattern (`static/landing.js`), so a new tool is one entry there plus a folder.
 
 ## Tools
 
@@ -60,7 +60,7 @@ Generate a bcrypt hash for `BASE_PASSWORD_HASH`:
                    # overnight + minimum rest (9), roles + senior cover (11), closed days (5). H2, no Docker needed.
 ```
 
-The API itself is exercised by an end-to-end script (`scripts/api-test.js`, Node, no dependencies; 67 checks) against the running container: auth, CSRF rejection, validation, roles, auto-schedule incl. senior cover and rest, closed days, ICS shape. It owns its fixtures and clears them, so it is safe to re-run.
+The API itself is exercised by an end-to-end script (`scripts/api-test.js`, Node, no dependencies; 72 checks) against the running container: public read / 401 on anonymous write, auth, CSRF rejection, validation, roles, auto-schedule incl. senior cover and rest, closed days, ICS shape. It owns its fixtures and clears them, so it is safe to re-run.
 
 ## Layout
 

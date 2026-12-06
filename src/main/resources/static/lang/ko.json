@@ -88,5 +88,9 @@
   "day.confirmClose": "{date} 휴무로 둘까? 그날 시프트 {n}개가 삭제돼.",
   "day.reopened": "정상 템플릿으로 복귀.",
   "day.closedRemoved": "휴무 처리 — 시프트 {n}개 삭제됨.",
-  "day.saved": "저장됨."
+  "day.saved": "저장됨.",
+  "login.readonly": "읽기 전용 — 편집하려면 로그인하세요.",
+  "login.passwordPh": "비밀번호",
+  "login.logout": "로그아웃",
+  "login.loggedOut": "로그아웃 — 읽기 전용."
 }
