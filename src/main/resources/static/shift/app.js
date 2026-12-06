@@ -1,0 +1,294 @@
+// jun-base · shift-planner — vanilla DOM, no framework, no build step.
+// Layout: a thin API client with CSRF, a tiny store, and three renderers (staff list, templates, week grid).
+import { t, init as i18nInit, onChange, switcher, getLang } from "/base/i18n.js";
+
+const $ = (sel, root = document) => root.querySelector(sel);
+const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
+const DAY = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+const DAY_KEY = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
+
+// ------------------------------------------------------------------ state
+const S = {
+  staff: [], templates: [], week: null, weekDate: monday(new Date()),
+  dragStaffId: null, seed: 1,
+};
+function monday(d) {
+  const x = new Date(d); const dow = (x.getDay() + 6) % 7; // JS Sunday=0 → Monday=0
+  x.setDate(x.getDate() - dow); x.setHours(0, 0, 0, 0); return x;
+}
+function iso(d) { return d.toISOString().slice(0, 10); }
+function fmtWeek(d) {
+  const end = new Date(d); end.setDate(end.getDate() + 6);
+  const opt = { month: "short", day: "numeric" };
+  return `${d.toLocaleDateString(getLang() === "en" ? "en-NZ" : getLang(), opt)} – ${end.toLocaleDateString(getLang() === "en" ? "en-NZ" : getLang(), opt)}`;
+}
+
+// ------------------------------------------------------------------ api
+function xsrf() {
+  const m = document.cookie.match(/(?:^|;\s*)XSRF-TOKEN=([^;]+)/);
+  return m ? decodeURIComponent(m[1]) : "";
+}
+async function api(method, path, body) {
+  const r = await fetch(`/base${path}`, {
+    method,
+    credentials: "same-origin",
+    headers: { "Content-Type": "application/json", "X-XSRF-TOKEN": xsrf() },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  if (r.status === 401 && !path.startsWith("/api/auth")) { showLogin(); throw new Error("unauthenticated"); }
+  if (!r.ok) { let msg = r.statusText; try { msg = (await r.json()).message || msg; } catch (_) {} throw new Error(msg); }
+  return r.json();
+}
+const API = {
+  me: () => api("GET", "/api/auth/me"),
+  login: (password) => api("POST", "/api/auth/login", { password }),
+  logout: () => api("POST", "/api/auth/logout", {}),
+  staff: () => api("GET", "/api/shift/staff"),
+  templates: () => api("GET", "/api/shift/templates"),
+  week: (date) => api("GET", `/api/shift/week?date=${iso(date)}`),
+  putWeek: (date, rows) => api("PUT", `/api/shift/week?weekStart=${iso(date)}`, rows),
+  auto: (date, seed) => api("POST", `/api/shift/auto?weekStart=${iso(date)}&seed=${seed}`),
+};
+
+// ------------------------------------------------------------------ helpers
+function toast(msg, ok = true) {
+  const el = $("#toast"); el.textContent = msg; el.className = `toast ${ok ? "ok" : "err"}`; el.hidden = false;
+  clearTimeout(toast._t); toast._t = setTimeout(() => { el.hidden = true; }, 2600);
+}
+function hhmm(mins) { return `${Math.floor(mins / 60)}h${mins % 60 ? ` ${mins % 60}m` : ""}`; }
+function esc(s) { return String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c])); }
+
+// ------------------------------------------------------------------ boot
+async function boot() {
+  await i18nInit();
+  $("#lang-sw").appendChild(switcher());
+  $("#theme-btn").addEventListener("click", () => {
+    const r = document.documentElement; const next = r.dataset.theme === "dark" ? "light" : "dark";
+    r.dataset.theme = next; try { localStorage.setItem("jun-theme", next); } catch (_) {}
+  });
+  wire();
+  try {
+    const me = await API.me();
+    if (me.authenticated) await enterApp(); else showLogin();
+  } catch (e) { showLogin(); }
+}
+
+function showLogin() {
+  $("#view-app").hidden = true; $("#view-login").hidden = false; $("#pw").focus();
+}
+async function enterApp() {
+  $("#view-login").hidden = true; $("#view-app").hidden = false;
+  $("#week-date").value = iso(S.weekDate);
+  await Promise.all([loadStaff(), loadTemplates(), loadWeek()]);
+  renderAll();
+}
+
+// ------------------------------------------------------------------ wire events
+function wire() {
+  $("#login-form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    try {
+      await API.login($("#pw").value);
+      $("#pw").value = ""; $("#login-status").textContent = "";
+      await enterApp();
+    } catch (err) {
+      $("#login-status").innerHTML = `<span class="err">${esc(t("login.bad", null, "Wrong password."))}</span>`;
+    }
+  });
+
+  // staff
+  $("#staff-form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const name = $("#staff-name").value.trim(); if (!name) return;
+    const days = $$("#staff-days input").map((i) => i.checked);
+    const s = { name, maxHoursPerWeek: +$("#staff-max").value || 40, minHoursPerWeek: +$("#staff-min").value || 0, availability: days, active: true };
+    try {
+      S.staff = await api("PUT", "/api/shift/staff", [...S.staff.map(toStaffIn), s]);
+      $("#staff-form").reset(); renderStaffDays(); renderStaff(); toast(t("staff.added", { name }, `Added ${name}.`));
+      loadWeek(); // availability changed → re-validate
+    } catch (err) { toast(err.message, false); }
+  });
+  $("#staff-list").addEventListener("click", async (e) => {
+    const btn = e.target.closest("button[data-act]"); if (!btn) return;
+    const id = +btn.closest("[data-id]").dataset.id;
+    const act = btn.dataset.act;
+    if (act === "toggle") {
+      const s = S.staff.find((x) => x.id === id); s.active = !s.active;
+      S.staff = await api("PUT", "/api/shift/staff", S.staff.map(toStaffIn)); renderStaff();
+    } else if (act === "del") {
+      if (!confirm(t("staff.delConfirm", null, "Remove this person? Their assignments are deleted too."))) return;
+      S.staff = await api("PUT", "/api/shift/staff", S.staff.filter((x) => x.id !== id).map(toStaffIn)); renderStaff(); loadWeek();
+    }
+  });
+
+  // templates
+  $("#tpl-form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const tpl = { dayOfWeek: +$("#tpl-day").value, startTime: $("#tpl-start").value + ":00", endTime: $("#tpl-end").value + ":00",
+      headcount: Math.max(1, +$("#tpl-head").value || 1), label: $("#tpl-label").value.trim() || null, active: true };
+    try {
+      S.templates = await api("PUT", "/api/shift/templates", [...S.templates.map(toTplIn), tpl]);
+      $("#tpl-label").value = ""; renderTemplates(); toast(t("tpl.added", null, "Template added.")); loadWeek();
+    } catch (err) { toast(err.message, false); }
+  });
+  $("#tpl-list").addEventListener("click", async (e) => {
+    const btn = e.target.closest("button[data-act]"); if (!btn) return;
+    const id = +btn.closest("[data-id]").dataset.id;
+    if (btn.dataset.act === "del") {
+      S.templates = await api("PUT", "/api/shift/templates", S.templates.filter((x) => x.id !== id).map(toTplIn));
+      renderTemplates(); loadWeek();
+    } else if (btn.dataset.act === "head") {
+      const tpl = S.templates.find((x) => x.id === id); tpl.headcount = Math.max(1, tpl.headcount + (+btn.dataset.d));
+      S.templates = await api("PUT", "/api/shift/templates", S.templates.map(toTplIn)); renderTemplates(); loadWeek();
+    }
+  });
+
+  // week
+  $("#week-prev").addEventListener("click", () => shiftWeek(-1));
+  $("#week-next").addEventListener("click", () => shiftWeek(1));
+  $("#week-today").addEventListener("click", () => { S.weekDate = monday(new Date()); loadWeek(); });
+  $("#week-date").addEventListener("change", () => { const v = $("#week-date").value; if (v) { S.weekDate = monday(new Date(v + "T00:00")); loadWeek(); } });
+  $("#btn-auto").addEventListener("click", async () => { try { const r = await API.auto(S.weekDate, S.seed++); S.week = r.week; renderWeek(); toast(t("week.autoDone", { a: r.assigned, u: r.unfilled }, `Placed ${r.assigned}, ${r.unfilled} unfilled.`)); } catch (e) { toast(e.message, false); } });
+  $("#btn-reroll").addEventListener("click", async () => { try { const r = await API.auto(S.weekDate, (S.seed = Math.floor(Math.random() * 1e9))); S.week = r.week; renderWeek(); toast(t("week.rerolled", null, "Re-rolled.")); } catch (e) { toast(e.message, false); } });
+  $("#btn-clear").addEventListener("click", async () => {
+    if (!confirm(t("week.clearConfirm", null, "Remove every assignment this week?"))) return;
+    S.week = await API.putWeek(S.weekDate, []); renderWeek();
+  });
+  $("#btn-ics").addEventListener("click", () => { window.location.href = `/base/api/shift/ics?weekStart=${iso(S.weekDate)}`; });
+
+  // grid interactions
+  $("#week-grid").addEventListener("click", async (e) => {
+    const cell = e.target.closest("[data-dow][data-sid]"); if (!cell) return;
+    const rm = e.target.closest("[data-rm]");
+    if (rm) {
+      const id = +rm.dataset.rm; S.week = await API.putWeek(S.weekDate, S.week.assignments.filter((a) => a.id !== id).map(toAsgIn)); renderWeek(); return;
+    }
+    const btn = e.target.closest("[data-add]"); if (!btn) return;
+    const tpl = pickTemplate(+btn.dataset.add);
+    if (!tpl) return;
+    const rows = [...S.week.assignments.map(toAsgIn), { staffId: +cell.dataset.sid, templateId: tpl.id, pinned: true }];
+    S.week = await API.putWeek(S.weekDate, rows); renderWeek();
+  });
+  // drag & drop: staff chip → cell
+  $("#week-grid").addEventListener("dragover", (e) => { const c = e.target.closest("[data-dow][data-sid]"); if (c) { e.preventDefault(); c.classList.add("over"); } });
+  $("#week-grid").addEventListener("dragleave", (e) => { const c = e.target.closest("[data-dow]"); if (c) c.classList.remove("over"); });
+  $("#week-grid").addEventListener("drop", async (e) => {
+    const c = e.target.closest("[data-dow][data-sid]"); if (!c) return; e.preventDefault(); c.classList.remove("over");
+    const sid = +S.dragStaffId; if (!sid) return;
+    const tpl = pickTemplate(+c.dataset.dow); if (!tpl) { toast(t("week.noTemplate", null, "No shift template on that day."), false); return; }
+    const rows = [...S.week.assignments.filter((a) => a.staffId !== sid || a.dayOfWeek !== +c.dataset.dow).map(toAsgIn),
+      { staffId: sid, templateId: tpl.id, pinned: true }];
+    S.week = await API.putWeek(S.weekDate, rows); renderWeek();
+  });
+  $("#week-grid").addEventListener("dragstart", (e) => { const s = e.target.closest("[data-dragstaff]"); if (s) { S.dragStaffId = s.dataset.dragstaff; e.dataTransfer.effectAllowed = "copy"; } });
+}
+function shiftWeek(d) { S.weekDate = monday(new Date(S.weekDate.getTime() + d * 7 * 864e5)); $("#week-date").value = iso(S.weekDate); loadWeek(); }
+function pickTemplate(dow) {
+  const list = S.templates.filter((x) => x.active && x.dayOfWeek === dow);
+  if (list.length === 1) return list[0];
+  if (list.length === 0) return null;
+  // multiple → cycle by current count in that cell so repeated clicks fill the next template
+  const cell = S.week.assignments.filter((a) => a.dayOfWeek === dow);
+  const counts = Object.fromEntries(list.map((x) => [x.id, cell.filter((a) => a.templateId === x.id).length]));
+  return list.sort((a, b) => counts[a.id] - counts[b.id])[0];
+}
+
+// ------------------------------------------------------------------ load
+async function loadStaff() { S.staff = await API.staff(); renderStaff(); }
+async function loadTemplates() { S.templates = await API.templates(); renderTemplates(); }
+async function loadWeek() { try { S.week = await API.week(S.weekDate); renderWeek(); } catch (e) { toast(e.message, false); } }
+function renderAll() { renderStaff(); renderTemplates(); renderWeek(); }
+
+// ------------------------------------------------------------------ shapes
+const toStaffIn = (s) => ({ id: s.id ?? null, name: s.name, maxHoursPerWeek: s.maxHoursPerWeek, minHoursPerWeek: s.minHoursPerWeek, availability: s.availability, active: s.active });
+const toTplIn = (x) => ({ id: x.id ?? null, dayOfWeek: x.dayOfWeek, startTime: x.startTime, endTime: x.endTime, headcount: x.headcount, label: x.label, active: x.active });
+const toAsgIn = (a) => ({ staffId: a.staffId, templateId: a.templateId, pinned: a.pinned });
+
+// ------------------------------------------------------------------ render: staff
+function renderStaffDays(selected = [true, true, true, true, true, true, true]) {
+  $("#staff-days").innerHTML = DAY_KEY.map((k, i) =>
+    `<label class="day"><input type="checkbox" data-d="${i}" ${selected[i] ? "checked" : ""}><span data-i18n="day.${k}">${DAY[i]}</span></label>`).join("");
+}
+function renderStaff() {
+  const el = $("#staff-list");
+  if (!S.staff.length) { el.innerHTML = `<div class="empty">${esc(t("staff.empty", null, "No staff yet."))}</div>`; return; }
+  el.innerHTML = S.staff.map((s) => `
+    <div class="item ${s.active ? "" : "inactive"}" data-id="${s.id}">
+      <div class="item-main">
+        <b>${esc(s.name)}</b>
+        <span class="muted small">${s.maxHoursPerWeek}h ${s.minHoursPerWeek ? `· min ${s.minHoursPerWeek}h` : ""}</span>
+        <span class="avail">${DAY.map((d, i) => `<i class="${s.availability[i] ? "on" : ""}" title="${d}">${d[0]}</i>`).join("")}</span>
+      </div>
+      <div class="item-act">
+        <button class="icon-btn sm" data-act="toggle" title="${s.active ? "Deactivate" : "Activate"}">${s.active ? "⏸" : "▶"}</button>
+        <button class="icon-btn sm danger" data-act="del" title="Remove">✕</button>
+      </div>
+    </div>`).join("");
+}
+
+// ------------------------------------------------------------------ render: templates
+function renderTemplates() {
+  const sel = $("#tpl-day"); if (!sel.options.length) sel.innerHTML = DAY.map((d, i) => `<option value="${i}" data-i18n="day.${DAY_KEY[i]}">${d}</option>`).join("");
+  const el = $("#tpl-list");
+  if (!S.templates.length) { el.innerHTML = `<div class="empty">${esc(t("tpl.empty", null, "No templates yet."))}</div>`; return; }
+  const byDay = DAY.map((_, i) => S.templates.filter((x) => x.dayOfWeek === i));
+  el.innerHTML = byDay.map((list, i) => !list.length ? "" : `
+    <div class="tpl-day"><div class="tpl-dow" data-i18n="day.${DAY_KEY[i]}">${DAY[i]}</div>
+      ${list.map((x) => `
+        <div class="item ${x.active ? "" : "inactive"}" data-id="${x.id}">
+          <div class="item-main"><b>${x.startTime.slice(0, 5)}–${x.endTime.slice(0, 5)}</b>${x.label ? `<span class="muted small">${esc(x.label)}</span>` : ""}</div>
+          <div class="item-act">
+            <button class="icon-btn sm" data-act="head" data-d="-1">−</button><span class="mono">${x.headcount}</span><button class="icon-btn sm" data-act="head" data-d="1">+</button>
+            <button class="icon-btn sm danger" data-act="del">✕</button>
+          </div>
+        </div>`).join("")}
+    </div>`).join("");
+}
+
+// ------------------------------------------------------------------ render: week
+function renderWeek() {
+  const w = S.week; if (!w) return;
+  $("#week-title").textContent = fmtWeek(S.weekDate);
+  $("#week-summary").innerHTML = `
+    <span class="badge">${esc(t("week.filled", { a: w.filledSlots, b: w.requiredSlots }, `${w.filledSlots}/${w.requiredSlots} filled`))}</span>
+    <button class="badge meta" id="sum-ics">ICS</button>`;
+  $("#sum-ics").addEventListener("click", () => (window.location.href = `/base/api/shift/ics?weekStart=${iso(S.weekDate)}`));
+
+  // minutes per staff for the footer
+  const mins = {}; for (const a of w.assignments) mins[a.staffId] = (mins[a.staffId] || 0) + a.minutes;
+
+  const grid = $("#week-grid");
+  grid.innerHTML = `
+    <div class="wg-head"><div class="wg-corner"></div>${DAY.map((d, i) => `<div class="wg-day" data-dow="${i}" data-i18n="day.${DAY_KEY[i]}">${d}</div>`).join("")}</div>
+    ${S.staff.filter((s) => s.active).map((s) => `
+      <div class="wg-row" data-sid="${s.id}">
+        <div class="wg-name" draggable="true" data-dragstaff="${s.id}" title="Drag to a day">
+          <b>${esc(s.name)}</b>
+          <span class="muted small mono ${mins[s.id] > s.maxHoursPerWeek * 60 ? "over" : ""}">${mins[s.id] ? hhmm(mins[s.id]) : "–"} / ${s.maxHoursPerWeek}h</span>
+        </div>
+        ${DAY.map((_, dow) => {
+          const cell = w.assignments.filter((a) => a.staffId === s.id && a.dayOfWeek === dow);
+          const available = s.availability[dow];
+          return `<div class="wg-cell ${available ? "" : "off"} ${cell.length > 1 ? "multi" : ""}" data-dow="${dow}" data-sid="${s.id}">
+            ${cell.map((a) => `<span class="shift ${a.pinned ? "pin" : ""}" title="${esc(a.label || "")} ${a.startTime.slice(0, 5)}–${a.endTime.slice(0, 5)}">
+              <i>${a.startTime.slice(0, 5)}–${a.endTime.slice(0, 5)}</i>${a.pinned ? " 📌" : ""}<button class="rm" data-rm="${a.id}" title="Remove">×</button></span>`).join("")}
+            ${available && cell.length === 0 ? `<button class="add" data-add="${dow}" title="Add shift">+</button>` : ""}
+          </div>`;
+        }).join("")}
+      </div>`).join("")}`;
+
+  // violations
+  const v = $("#week-violations");
+  if (!w.violations.length) { v.innerHTML = `<div class="ok-line">${esc(t("week.allGood", null, "No rule violations."))}</div>`; }
+  else {
+    v.innerHTML = `<h3>${esc(t("week.issues", { n: w.violations.length }, `${w.violations.length} issue(s)`))}</h3>` +
+      w.violations.map((x) => `<div class="viol ${x.severity.toLowerCase()}"><span class="code">${esc(x.code.split("_")[0])}</span> ${esc(x.message)}</div>`).join("");
+  }
+  // re-translate the freshly-rendered labels
+  import("/base/i18n.js").then((m) => m.apply(document));
+}
+
+// ------------------------------------------------------------------ start
+onChange(() => { renderStaffDays(); renderStaff(); renderTemplates(); if (S.week) renderWeek(); });
+renderStaffDays();
+boot();
