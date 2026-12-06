@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title data-i18n="app.title">Shift Planner · jun-base</title>
+  <meta name="description" content="Weekly roster builder: staff availability, shift templates, constraint-based auto-fill, ICS export. Server-backed cousin of jun-hub.">
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="/base/base.css">
+  <link rel="stylesheet" href="/base/shift/shift.css">
+  <script>
+    // Apply the saved/system theme before first paint (prevents a flash).
+    (function () {
+      try { var t = localStorage.getItem("jun-theme"); if (t) document.documentElement.dataset.theme = t; }
+      catch (_) {}
+    })();
+  </script>
+</head>
+<body>
+  <header class="top">
+    <a class="brand" href="/base/">
+      <span class="logo">📦</span>
+      <b data-i18n="app.brand">jun-base</b>
+      <small>beta</small>
+    </a>
+    <nav class="nav">
+      <a href="/hub/" data-i18n="app.hubLink">jun-hub</a>
+      <a href="https://github.com/choy2023/jun-base" target="_blank" rel="noopener" aria-label="GitHub">GitHub ↗</a>
+    </nav>
+    <div class="spacer"></div>
+    <div id="lang-sw"></div>
+    <button class="icon-btn" id="theme-btn" title="Toggle theme" aria-label="Toggle theme">◐</button>
+  </header>
+
+  <!-- ===================== login ===================== -->
+  <main id="view-login" class="container narrow" hidden>
+    <section class="card">
+      <h1 data-i18n="login.title">Sign in</h1>
+      <p class="muted" data-i18n="login.lead">This tool holds staff data, so it is password-protected.</p>
+      <form id="login-form" autocomplete="on">
+        <label for="pw" data-i18n="login.password">Password</label>
+        <input id="pw" type="password" autocomplete="current-password" required>
+        <button type="submit" class="btn primary" data-i18n="login.submit">Sign in</button>
+        <span id="login-status" class="status" role="status"></span>
+      </form>
+    </section>
+  </main>
+
+  <!-- ===================== app ===================== -->
+  <main id="view-app" class="container" hidden>
+    <div class="grid-main">
+      <aside class="side">
+        <div class="card">
+          <h2 data-i18n="staff.title">Staff</h2>
+          <div id="staff-list"></div>
+          <form id="staff-form" class="stack">
+            <input id="staff-name" data-i18n-ph="staff.name" placeholder="Name" maxlength="60" required>
+            <div class="row">
+              <label><span data-i18n="staff.max">Max h/wk</span><input id="staff-max" type="number" min="0" max="80" value="40"></label>
+              <label><span data-i18n="staff.min">Min h/wk</span><input id="staff-min" type="number" min="0" max="80" value="0"></label>
+            </div>
+            <div class="days" id="staff-days" role="group" aria-label="Available days"></div>
+            <button type="submit" class="btn" data-i18n="staff.add">Add</button>
+          </form>
+        </div>
+        <div class="card">
+          <h2 data-i18n="tpl.title">Shift templates</h2>
+          <p class="muted small" data-i18n="tpl.lead">Recurring weekly requirement. Same-day shifts only.</p>
+          <div id="tpl-list"></div>
+          <form id="tpl-form" class="stack">
+            <select id="tpl-day"></select>
+            <div class="row">
+              <label><span data-i18n="tpl.start">Start</span><input id="tpl-start" type="time" value="09:00" required></label>
+              <label><span data-i18n="tpl.end">End</span><input id="tpl-end" type="time" value="17:00" required></label>
+              <label><span data-i18n="tpl.head">People</span><input id="tpl-head" type="number" min="1" max="20" value="1"></label>
+            </div>
+            <div id="tpl-preview" class="tpl-preview" aria-live="polite"></div>
+            <input id="tpl-label" data-i18n-ph="tpl.label" placeholder="Label (optional)" maxlength="40">
+            <button type="submit" class="btn" data-i18n="tpl.add">Add</button>
+          </form>
+        </div>
+      </aside>
+
+      <section class="main-col">
+        <div class="card">
+          <div class="row between">
+            <div>
+              <h1 id="week-title">Week</h1>
+              <div class="week-nav">
+                <button class="btn" id="week-prev" aria-label="Previous week">‹</button>
+                <input id="week-date" type="date">
+                <button class="btn" id="week-next" aria-label="Next week">›</button>
+                <button class="btn" id="week-today" data-i18n="week.today">Today</button>
+              </div>
+            </div>
+            <div class="row">
+              <button class="btn" id="btn-auto" data-i18n="week.auto">Auto-fill</button>
+              <button class="btn" id="btn-reroll" data-i18n="week.reroll">↻ Re-roll</button>
+              <button class="btn" id="btn-ics" data-i18n="week.ics">ICS</button>
+              <button class="btn danger" id="btn-clear" data-i18n="week.clear">Clear</button>
+            </div>
+          </div>
+          <div id="week-summary" class="summary"></div>
+          <div id="week-grid" class="week-grid"></div>
+          <div id="week-violations"></div>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <div id="toast" class="toast" role="status" hidden></div>
+
+  <script type="module" src="/base/shift/app.js"></script>
+</body>
+</html>

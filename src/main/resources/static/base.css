@@ -157,3 +157,9 @@ progress-bar, .bar {
 .lang-sw-btn:hover { color: var(--text); background: var(--bg); border-color: transparent; }
 .lang-sw-btn[aria-pressed="true"] { color: var(--text); background: var(--bg); font-weight: 600; }
 .lang-sw-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+/* header nav (jun-base pages): links with breathing room, push the switcher to the right */
+header.top .nav { display: flex; gap: 14px; align-items: center; }
+header.top .nav a { color: var(--text-dim); text-decoration: none; font-size: 14px; white-space: nowrap; }
+header.top .nav a:hover { color: var(--text); text-decoration: none; }
+header.top .spacer { flex: 1 1 auto; }

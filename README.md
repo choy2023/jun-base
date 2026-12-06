@@ -2,13 +2,13 @@
 
 The stateful cousin of [jun-hub](https://github.com/choy2023/jun-hub). jun-hub is static tools that finish in the browser with no build step and no server; **jun-base is the same idea for tools that need a server and a database** — one small Spring Boot app, one PostgreSQL, one deploy.
 
-**Live:** [junhub.dev/base](https://junhub.dev/base) (password-protected — it holds staff data)
+**Live:** [junhub.dev/base](https://junhub.dev/base) — a small landing page listing the tools; the first one is the [Shift Planner](https://junhub.dev/base/shift/) (password-protected — it holds staff data). The landing mirrors jun-hub's registry pattern (`static/landing.js`), so a new tool is one entry there plus a folder.
 
 ## Tools
 
 | Tool | What | Status |
 |---|---|---|
-| **shift-planner** | Weekly roster builder: staff availability, recurring shift templates, constraint-based auto-fill, rule validation, ICS export | beta |
+| **[shift-planner](https://junhub.dev/base/shift/)** | Weekly roster builder: staff availability, recurring shift templates, constraint-based auto-fill, rule validation, ICS export | beta |
 
 Each tool lives in its own package (`dev.junhub.base.<tool>`) and owns its tables. Tools never import each other; shared code goes in `common/`. See [ADR-0007](docs/adr/0007-modular-monolith-one-table-set-per-tool.md).
 

@@ -56,5 +56,12 @@
   "viol.r5u": "{day} {label} ({range}) {need}명 필요 · {have}명 배치됨",
   "viol.r5o": "{day} {label} ({range}) {need}명 필요 · {have}명 초과 배치",
   "viol.r6": "{who}: {fromDay} {fromTime} → {toDay} {toTime}, 휴식 {gap}뿐",
-  "viol.overlap": "겹치는 시프트"
+  "viol.overlap": "겹치는 시프트",
+  "landing.title": "jun-base · 서버 도구",
+  "landing.hero": "기억하는 도구들.",
+  "landing.lead": "jun-hub 도구는 브라우저에서 끝나고 잊습니다. 여기는 데이터가 남아요 — Spring Boot, PostgreSQL, Docker 컨테이너 하나. 편집은 로그인 후. 소스는 GitHub에.",
+  "landing.open": "열기 →",
+  "landing.next": "다음 작업 목록",
+  "tool.shift.name": "시프트 플래너",
+  "tool.shift.desc": "주간 시프트표: 직원 가용성·반복 템플릿·제약 기반 자동 배치(공정성·최대 시간·최소 휴식)·ICS 내보내기."
 }

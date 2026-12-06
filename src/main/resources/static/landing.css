@@ -1,0 +1,24 @@
+/* jun-base landing — shares base.css design tokens; only the tool-grid and hero are new. */
+.hero { margin: 8px 0 28px; max-width: 640px; }
+.hero h1 { margin: 0 0 8px; font-size: 34px; letter-spacing: -0.02em; }
+.lead { color: var(--text-dim); margin: 0; }
+
+.tool-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 14px; margin-bottom: 28px; }
+.tool { display: flex; flex-direction: column; gap: 8px; text-decoration: none; color: var(--text);
+  transition: border-color .15s, transform .15s; }
+.tool:hover { border-color: var(--accent); text-decoration: none; transform: translateY(-2px); }
+.tool-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+.tool-icon { font-size: 26px; line-height: 1; }
+.tool b { font-size: 18px; }
+.tool-desc { color: var(--text-dim); font-size: 14px; line-height: 1.5; }
+.tool-open { margin-top: auto; color: var(--accent); font-size: 13px; font-weight: 600; }
+.tag { display: inline-flex; gap: 4px; flex-wrap: wrap; }
+.tag span { font-size: 10.5px; color: var(--text-dim); border: 1px solid var(--border); border-radius: 999px; padding: 2px 7px; }
+
+.coming h2 { margin: 0 0 8px; font-size: 16px; }
+.coming ul { margin: 0; padding-left: 18px; line-height: 1.7; font-size: 14px; }
+
+@media (max-width: 640px) {
+  .hero h1 { font-size: 26px; }
+  .tool-grid { grid-template-columns: 1fr; }
+}

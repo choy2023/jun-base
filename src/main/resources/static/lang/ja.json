@@ -56,5 +56,12 @@
   "viol.r5u": "{day} {label}（{range}）{need}人必要・{have}人のみ",
   "viol.r5o": "{day} {label}（{range}）{need}人必要・{have}人（超過）",
   "viol.r6": "{who}さん: {fromDay} {fromTime} → {toDay} {toTime}、休憩{gap}のみ",
-  "viol.overlap": "シフトが重複"
+  "viol.overlap": "シフトが重複",
+  "landing.title": "jun-base · サーバーツール",
+  "landing.hero": "覚えているツール。",
+  "landing.lead": "jun-hubのツールはブラウザで終わって忘れます。こちらはデータが残ります — Spring Boot、PostgreSQL、Dockerコンテナ1つ。編集はログイン後。ソースはGitHub。",
+  "landing.open": "開く →",
+  "landing.next": "次の作業",
+  "tool.shift.name": "シフトプランナー",
+  "tool.shift.desc": "週間シフト表：スタッフの稼働可能日・繰り返しテンプレート・制約ベースの自動配置（公平性・上限時間・最小休憩）・ICS出力。"
 }
