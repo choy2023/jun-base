@@ -6,7 +6,7 @@ plugins {
 
 group = 'dev.junhub'
 version = '0.1.0'
-description = 'jun-base — stateful cousin of jun-hub: small server-backed tools with PostgreSQL. First tool: shift-planner.'
+description = 'jun-base, stateful cousin of jun-hub: small server-backed tools with PostgreSQL. First tool: shift-planner.'
 
 java {
 	toolchain {

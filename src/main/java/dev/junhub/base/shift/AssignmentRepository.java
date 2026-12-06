@@ -21,7 +21,7 @@ public interface AssignmentRepository extends JpaRepository<Assignment, Long> {
     List<Assignment> findAllForWeek(@Param("week") LocalDate week);
 
     /**
-     * Three weeks centred on {@code week} with staff + template fetched — enough for R6 (rest) to see a
+     * Three weeks centred on {@code week} with staff + template fetched, enough for R6 (rest) to see a
      * Sunday-night close from the previous week and a Monday open in this one (ADR-0009).
      */
     @Query("""

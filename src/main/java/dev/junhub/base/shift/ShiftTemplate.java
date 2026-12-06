@@ -49,7 +49,7 @@ public class ShiftTemplate {
     private LocalTime startTime;
 
     /**
-     * end_time <= start_time means the shift ends the NEXT day (ADR-0009). "22:00–02:00" is one 4h shift
+     * end_time <= start_time means the shift ends the NEXT day (ADR-0009). "22:00-02:00" is one 4h shift
      * that starts on day_of_week; equal times is a 24h shift. Nothing legitimate ends at its own start
      * on the same day, so the encoding is unambiguous without a boolean column.
      */
@@ -107,7 +107,7 @@ public class ShiftTemplate {
         return weekStart.plusDays(dayOfWeek).atTime(startTime);
     }
 
-    /** The instant this shift ends — next calendar day for overnight shifts. The ONLY place the +1 day lives. */
+    /** The instant this shift ends, next calendar day for overnight shifts. The ONLY place the +1 day lives. */
     public LocalDateTime endDateTime(LocalDate weekStart) {
         return startDateTime(weekStart).plusMinutes(minutes());
     }

@@ -13,7 +13,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * ADR-0011: a CLOSED date removes that weekday's templates from the week; a NOTE leaves them alone.
- * effectiveTemplates() is the single seam — R5 and the scheduler both consume it, so they can never disagree.
+ * effectiveTemplates() is the single seam, R5 and the scheduler both consume it, so they can never disagree.
  */
 class DayNoteTest {
 
@@ -55,7 +55,7 @@ class DayNoteTest {
     void noClosedDatesMeansNoChange() {
         List<ShiftTemplate> all = List.of(tpl(0, 1), tpl(4, 2));
         assertThat(ShiftService.effectiveTemplates(all, MON, Set.of())).isSameAs(all);
-        // a CLOSED date in a different week does not touch this week's templates — the function scopes by weekStart itself
+        // a CLOSED date in a different week does not touch this week's templates, the function scopes by weekStart itself
         assertThat(ShiftService.effectiveTemplates(all, MON, Set.of(LocalDate.of(2026, 12, 18)))).isEqualTo(all); // Fri, previous week
         assertThat(ShiftService.effectiveTemplates(all, MON, Set.of(LocalDate.of(2027, 1, 1)))).isEqualTo(all); // Fri next year
     }

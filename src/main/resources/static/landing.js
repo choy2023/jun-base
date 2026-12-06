@@ -1,4 +1,4 @@
-// jun-base tool registry — the landing page renders from this list, so adding a tool is one entry.
+// jun-base tool registry, the landing page renders from this list, so adding a tool is one entry.
 // Mirrors jun-hub's tools.registry.js, but each tool here is server-backed (its own URL under /base/).
 export const TOOLS = [
   {
@@ -79,7 +79,7 @@ async function renderLive() {
           const date = iso(new Date(m.getTime() + dow * 864e5));
           if (closed.has(date)) return `<span class="lv closed" title="closed">✕</span>`;
           const a = week.assignments.find((x) => x.staffId === s.id && x.dayOfWeek === dow);
-          return a ? `<span class="lv shift${a.pinned ? " pin" : ""}" title="${a.label || ""} ${a.startTime.slice(0, 5)}–${a.endTime.slice(0, 5)}">${a.startTime.slice(0, 5)}</span>` : `<span class="lv"></span>`;
+          return a ? `<span class="lv shift${a.pinned ? " pin" : ""}" title="${a.label || ""} ${a.startTime.slice(0, 5)}-${a.endTime.slice(0, 5)}">${a.startTime.slice(0, 5)}</span>` : `<span class="lv"></span>`;
         }).join("");
         return `<div class="lv-row"><b>${s.name}</b><div class="lv-cells">${cells}</div></div>`;
       })

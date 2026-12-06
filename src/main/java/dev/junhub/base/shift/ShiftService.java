@@ -46,7 +46,7 @@ public class ShiftService {
 
     /**
      * The templates that actually apply to the week starting at {@code weekStart}: active, minus any whose
-     * weekday falls on a CLOSED date **inside that week**. Pure — same inputs → same list — which is what keeps
+     * weekday falls on a CLOSED date **inside that week**. Pure, same inputs → same list, which is what keeps
      * R5 and the scheduler in agreement. Dates outside the week are ignored, so the function is safe even if a
      * caller hands it a broader set.
      */
@@ -214,7 +214,7 @@ public class ShiftService {
 
     /**
      * Read-only month view: every assignment whose weekStart is one of the Mondays covering {@code month}
-     * (4–6 weeks), plus the day notes in that date range and per-staff totals. No validation here.
+     * (4-6 weeks), plus the day notes in that date range and per-staff totals. No validation here.
      */
     @Transactional(readOnly = true)
     public ShiftDtos.MonthView month(YearMonth ym) {
@@ -288,7 +288,7 @@ public class ShiftService {
 
     // ---------------------------------------------------------------- helpers
 
-    /** The Mondays whose weeks intersect {@code ym} — 4 to 6 of them. Pure. */
+    /** The Mondays whose weeks intersect {@code ym}, 4 to 6 of them. Pure. */
     public static List<LocalDate> mondaysCovering(YearMonth ym) {
         List<LocalDate> weeks = new ArrayList<>();
         for (LocalDate w = mondayOf(ym.atDay(1)); !w.isAfter(ym.atEndOfMonth()); w = w.plusWeeks(1)) {

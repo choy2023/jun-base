@@ -1,4 +1,4 @@
-# 0001 — Single-password + session-cookie auth
+# 0001: Single-password + session-cookie auth
 
 **Status:** Accepted · **Date:** 2026-12-05
 
@@ -16,7 +16,7 @@ Option 3.
 ## Consequences
 - **+** No user table, no token format, no refresh logic. The entire auth surface is ~80 lines.
 - **+** Session ids rotate on login (`request.changeSessionId()` is replaced by invalidate+create, equivalent), so session fixation is covered.
-- **+** Sessions expire server-side (`maxInactiveInterval`, default 30 days) — revocable without the user's cooperation.
+- **+** Sessions expire server-side (`maxInactiveInterval`, default 30 days), revocable without the user's cooperation.
 - **−** The password is shared, so there is no per-user audit. Acceptable: there is one user.
 - **−** Server restarts invalidate sessions (in-memory sessions). Acceptable at this scale; switch to Spring Session + JDBC if it ever matters.
-- If a second user appears, promote this to a `users` table and keep the session mechanism — the switch is additive, not a rewrite.
+- If a second user appears, promote this to a `users` table and keep the session mechanism, the switch is additive, not a rewrite.

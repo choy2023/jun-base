@@ -60,11 +60,11 @@ public final class ShiftDtos {
 
     /**
      * Month view (ADR-0013): read-only summary over the Mondays that touch the month. Violations are
-     * deliberately absent — they are a week-level concern and the week view owns them.
+     * deliberately absent, they are a week-level concern and the week view owns them.
      */
     public record MonthStaff(Long staffId, String name, String role, int minutes, int shifts) {}
 
-    /** One assignment flattened onto a calendar date — the month grid needs the date, not the week offset. */
+    /** One assignment flattened onto a calendar date, the month grid needs the date, not the week offset. */
     public record MonthAssignment(Long id, LocalDate date, Long staffId, String staffName, int minutes, String label,
                                   LocalTime startTime, LocalTime endTime, boolean pinned) {}
 

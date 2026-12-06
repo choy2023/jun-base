@@ -13,8 +13,8 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * RFC 5545 text/calendar export. No library — the format is small and the pitfalls are well known:
- * CRLF line endings, TEXT escaping (, ; \ newline), TZID-qualified local date-times, and a stable UID so
+ * RFC 5545 text/calendar export. No library, the format is small and the pitfalls are well known:
+ * CRLF line endings, TEXT escaping (; \ newline), TZID-qualified local date-times, and a stable UID so
  * re-importing an updated rota replaces events instead of duplicating them.
  */
 @Component
@@ -71,12 +71,12 @@ public class IcsBuilder {
 
     private void appendEvent(StringBuilder sb, Assignment a, LocalDate monday, ZonedDateTime now, String dayNote) {
         ShiftTemplate t = a.getTemplate();
-        // endDateTime applies the +1 day for overnight shifts (ADR-0009) — one VEVENT, correct duration.
+        // endDateTime applies the +1 day for overnight shifts (ADR-0009), one VEVENT, correct duration.
         ZonedDateTime start = t.startDateTime(monday).atZone(zone);
         ZonedDateTime end = t.endDateTime(monday).atZone(zone);
-        String summary = escape(a.getStaff().getName() + " — " + RuleValidator.label(t));
+        String summary = escape(a.getStaff().getName() + ", " + RuleValidator.label(t));
         String description = escape("Shift: " + RuleValidator.label(t) + (a.isPinned() ? " (manual)" : "")
-                + (dayNote == null ? "" : " — " + dayNote));
+                + (dayNote == null ? "" : ", " + dayNote));
 
         sb.append("BEGIN:VEVENT\r\n");
         sb.append("UID:").append(monday).append('-').append(a.getStaff().getId()).append('-').append(t.getId())

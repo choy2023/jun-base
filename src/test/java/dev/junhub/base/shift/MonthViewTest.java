@@ -22,7 +22,7 @@ class MonthViewTest {
     @Test
     void february2026_startsOnSunday_soTheGridOpensOnJan26() {
         // Feb 1 2026 is a Sunday. To draw Feb 1 the grid must open on its Monday, Jan 26 → five rows, not four.
-        // (I first wrote "four weeks" here and the test caught it — the grid covers dates, not just Mondays in the month.)
+        // (I first wrote "four weeks" here and the test caught it, the grid covers dates, not just Mondays in the month.)
         assertThat(iso(ShiftService.mondaysCovering(YearMonth.of(2026, 2))))
                 .containsExactly("2026-01-26", "2026-02-02", "2026-02-09", "2026-02-16", "2026-02-23");
     }

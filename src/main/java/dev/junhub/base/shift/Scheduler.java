@@ -132,7 +132,7 @@ public final class Scheduler {
                 }
                 int score = minutes.getOrDefault(s.getId(), 0);
                 int gap = s.getMinHoursPerWeek() * 60 - score; // positive = still under minimum → prefer
-                // R6 soft: the tightest rest this placement would leave (capped at the warn threshold — anything
+                // R6 soft: the tightest rest this placement would leave (capped at the warn threshold, anything
                 // above is equally "fine"). Compared BEFORE min-hours: a tired person is worse than an under-hour person.
                 int rest = (int) Math.min(RuleValidator.REST_WARN_HOURS * 60L, minRestAfter(s, t, weekStart, placedByStaff));
                 if (score < bestScore

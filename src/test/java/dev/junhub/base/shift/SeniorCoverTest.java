@@ -151,7 +151,7 @@ class SeniorCoverTest {
         ShiftTemplate mon = tpl(0, "17:00", "22:00", 2);
         Scheduler.Result r = Scheduler.schedule(MON, List.of(mon), List.of(j1, j2, s), List.of(), new Random(1));
 
-        // BOTH slots unfilled — never "one junior, no senior"
+        // BOTH slots unfilled, never "one junior, no senior"
         assertThat(r.unfilledSlots()).hasSize(2);
         assertThat(r.assignedCount()).isZero();
         assertThat(r.assignments()).isEmpty();

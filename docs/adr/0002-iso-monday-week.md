@@ -1,4 +1,4 @@
-# 0002 — Week = ISO week starting Monday
+# 0002: Week = ISO week starting Monday
 
 **Status:** Accepted · **Date:** 2026-12-05
 
@@ -10,5 +10,5 @@ Assignments need a "which week" key. NZ payroll weeks and most rota tools start 
 
 ## Consequences
 - **+** One canonical key; no ambiguity at Sunday/Midnight boundaries.
-- **+** ICS export computes each event's date as `week_start + day_of_week` — no per-row dates stored.
+- **+** ICS export computes each event's date as `week_start + day_of_week`, no per-row dates stored.
 - **−** A "Sunday-first" display is a frontend concern only; the backend never needs to know.

@@ -13,9 +13,9 @@ import java.util.Map;
 /**
  * Turn validation failures into a 400 with a machine-readable body instead of Spring's default 500.
  * Three different exceptions all mean "the client sent a bad shape":
- *   - MethodArgumentNotValidException  — @Valid on a @RequestBody object
- *   - HandlerMethodValidationException — @Valid on a non-body method parameter (Spring 6.1+)
- *   - ConstraintViolationException     — @Validated on the controller class → AOP method validation (our List<@Valid Dto>)
+ *   - MethodArgumentNotValidException, @Valid on a @RequestBody object
+ *   - HandlerMethodValidationException, @Valid on a non-body method parameter (Spring 6.1+)
+ *   - ConstraintViolationException, @Validated on the controller class → AOP method validation (our List<@Valid Dto>)
  */
 @RestControllerAdvice
 public class ApiExceptionHandler {

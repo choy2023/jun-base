@@ -1,4 +1,4 @@
-// jun-hub i18n — tiny, dependency-free. English is the default and lives in the HTML/JS.
+// jun-hub i18n, tiny, dependency-free. English is the default and lives in the HTML/JS.
 // Korean / Japanese dictionaries live in /base/lang/<code>.json and load on demand.
 //
 //   HTML:   <span data-i18n="tool.pdf.name">PDF</span>

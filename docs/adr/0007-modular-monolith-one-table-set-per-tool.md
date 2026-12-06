@@ -1,4 +1,4 @@
-# 0007 — Modular monolith; one schema, table names prefixed per tool
+# 0007: Modular monolith; one schema, table names prefixed per tool
 
 **Status:** Accepted · **Date:** 2026-12-05
 

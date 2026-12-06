@@ -115,7 +115,7 @@ class OvernightAndRestTest {
 
     @Test
     void restIsMeasuredAcrossTheWholeWeekNotJustAdjacentDays() {
-        // a 22:00–06:00 (8h overnight) followed by a 12:00 start the next day is only 6h rest → error
+        // a 22:00-06:00 (8h overnight) followed by a 12:00 start the next day is only 6h rest → error
         Staff s = staff(1, "JUN", 0, 1);
         List<Assignment> rows = List.of(as(s, tpl(0, "22:00", "06:00", 1), MON), as(s, tpl(1, "12:00", "20:00", 1), MON));
         assertThat(RuleValidator.validate(MON, List.of(), rows, java.util.Map.of(1L, s)))
@@ -138,7 +138,7 @@ class OvernightAndRestTest {
         Staff jun = staff(1, "JUN", 0, 1, 6);
         Staff cleo = staff(2, "Cleo", 0, 1, 6);
         ShiftTemplate sunClose = tpl(6, "22:00", "02:00", 1);   // ends Mon 02:00
-        ShiftTemplate monOpen = tpl(0, "10:20", "22:00", 1);    // Mon 10:20 — only 8h20m after a close
+        ShiftTemplate monOpen = tpl(0, "10:20", "22:00", 1);    // Mon 10:20, only 8h20m after a close
 
         // JUN is pinned on Sunday's close (previous week), so JUN cannot take Monday's open.
         List<Assignment> existing = List.of(as(jun, sunClose, MON.minusWeeks(1)));
@@ -168,7 +168,7 @@ class OvernightAndRestTest {
         Staff a = staff(1, "A", 0, 1);
         Staff b = staff(2, "B", 0, 1);
         ShiftTemplate close = tpl(0, "22:00", "02:00", 1);    // 4h, Mon night
-        ShiftTemplate day = tpl(1, "09:00", "17:00", 1);      // 8h, Tue — 31h after Wed 02:00
+        ShiftTemplate day = tpl(1, "09:00", "17:00", 1);      // 8h, Tue, 31h after Wed 02:00
         Scheduler.Result r = Scheduler.schedule(MON, List.of(close, day), List.of(a, b), List.of(), new java.util.Random(1));
         assertThat(r.assignments()).hasSize(2);
         assertThat(r.assignments()).extracting(x -> x.getStaff().getName()).doesNotHaveDuplicates();
@@ -180,7 +180,7 @@ class OvernightAndRestTest {
     @Test
     void previousWeekRowsDoNotLeakIntoThisWeeksMinutesOrDoubleDay() {
         Staff s = staff(1, "JUN", 0, 1);
-        // last week Monday + this week Monday — two shifts on a Monday but in different weeks: not R2
+        // last week Monday + this week Monday, two shifts on a Monday but in different weeks: not R2
         List<Assignment> rows = List.of(as(s, tpl(0, "09:00", "17:00", 1), MON.minusWeeks(1)), as(s, tpl(0, "17:00", "22:00", 1), MON));
         List<RuleValidator.Violation> v = RuleValidator.validate(MON, List.of(), rows, java.util.Map.of(1L, s));
         assertThat(v).noneMatch(x -> x.code().equals("R2_DOUBLE_DAY"));

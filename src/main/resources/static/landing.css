@@ -1,4 +1,4 @@
-/* jun-base landing — shares base.css design tokens; only the tool-grid and hero are new. */
+/* jun-base landing, shares base.css design tokens; only the tool-grid and hero are new. */
 .hero { margin: 8px 0 28px; max-width: 640px; }
 .hero h1 { margin: 0 0 8px; font-size: 34px; letter-spacing: -0.02em; }
 .lead { color: var(--text-dim); margin: 0; }

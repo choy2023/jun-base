@@ -6,7 +6,7 @@
   <meta name="robots" content="noindex">
   <title data-i18n="app.title">Shift Planner · jun-base</title>
   <meta name="description" content="Weekly roster builder: staff availability, shift templates, constraint-based auto-fill, ICS export. Server-backed cousin of jun-hub.">
-  <link rel="icon" href="data:,">
+  <link rel="icon" href="data: ">
   <link rel="stylesheet" href="/base/base.css">
   <link rel="stylesheet" href="/base/shift/shift.css">
   <script>
@@ -38,7 +38,8 @@
   <main id="view-app" class="container" hidden>
   <!-- ===================== read-only banner (ADR-0012): viewing is public; sign in to edit ===================== -->
   <div id="readonly-bar" class="readonly-bar" hidden>
-    <span data-i18n="login.readonly">Read-only — sign in to edit the roster.</span>
+    <span data-i18n="login.readonly">Read-only, sign in to edit the roster.</span>
+    <button type="button" class="btn sm primary" id="btn-demo" data-i18n="login.demo" hidden>Demo sign-in</button>
     <form id="login-form" class="inline-login" autocomplete="on">
       <input id="pw" type="password" autocomplete="current-password" data-i18n-ph="login.passwordPh" placeholder="Password" aria-label="Password" required>
       <button type="submit" class="btn sm primary" data-i18n="login.submit">Sign in</button>
@@ -136,7 +137,7 @@
       <h3><span id="day-title"></span></h3>
       <p class="muted small" data-i18n="day.dialogLead">Closed = no shifts that day (existing ones are removed). Note = open as usual with a note.</p>
       <div class="row day-kinds">
-        <label><input type="radio" name="day-kind" value="OPEN" id="day-kind-open"> <span data-i18n="day.kindOpen">Open — normal templates</span></label>
+        <label><input type="radio" name="day-kind" value="OPEN" id="day-kind-open"> <span data-i18n="day.kindOpen">Open, normal templates</span></label>
         <label><input type="radio" name="day-kind" value="CLOSED" id="day-kind-closed"> <span data-i18n="day.kindClosed">Closed</span></label>
         <label><input type="radio" name="day-kind" value="NOTE" id="day-kind-note"> <span data-i18n="day.kindNote">Open + note</span></label>
       </div>

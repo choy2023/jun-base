@@ -16,10 +16,10 @@ RUN ./gradlew clean build -x test
 FROM eclipse-temurin:21-jre-alpine
 WORKDIR /app
 
-# NZ timezone — shifts, weeks and ICS export all reason about local dates
+# NZ timezone: shifts, weeks and ICS export all reason about local dates
 ENV TZ=Pacific/Auckland
 
-# Only the jar — no source, no gradle cache in the final image
+# Only the jar: no source, no gradle cache in the final image
 COPY --from=build /app/build/libs/*.jar app.jar
 
 EXPOSE 8080

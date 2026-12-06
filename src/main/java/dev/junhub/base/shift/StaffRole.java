@@ -1,7 +1,7 @@
 package dev.junhub.base.shift;
 
 /**
- * Staff role with a defined order (ADR-0010). Stored by NAME in the database — the ordinal is only for
+ * Staff role with a defined order (ADR-0010). Stored by NAME in the database, the ordinal is only for
  * comparisons in code and must never be persisted, because inserting a role would renumber every row.
  */
 public enum StaffRole {

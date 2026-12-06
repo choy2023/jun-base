@@ -19,3 +19,4 @@ Format: **Context → Options → Decision → Consequences**. Each file is ~30 
 | [0011](0011-day-notes-and-closed-days.md) | Day notes: a date can be closed, and the roster respects it | Accepted |
 | [0012](0012-public-read-manager-write.md) | Viewing is public; writing is manager-only | Accepted |
 | [0013](0013-month-view-read-only-summary.md) | Month view: a read-only summary over the Mondays that touch the month | Accepted |
+| [0014](0014-demo-sign-in-csrf-gated.md) | Demo sign-in: a CSRF-gated button, not a weak password | Accepted |

@@ -60,14 +60,15 @@ public class SecurityConfig {
                 .csrf(csrf -> csrf
                         // Only login is exempt: it has no session to protect. /me is a GET (never CSRF-checked) but is NOT
                         // exempted, so the CsrfFilter runs on it and issues the XSRF-TOKEN cookie the SPA needs before its first PUT.
+                        // /auth/demo (ADR-0014) is deliberately NOT exempt either: it grants a session, so it must cost a
+                        // CSRF round-trip like any other state-changing POST. A bot hitting it cold gets 403, not a session.
                         .ignoringRequestMatchers("/api/auth/login")
                         // SPA reads the XSRF-TOKEN cookie and sends it back as a header → plain handler, not Xor
                         // (XorCsrfTokenRequestAttributeHandler rejects a raw cookie value presented as a header).
                         .csrfTokenRepository(CookieCsrfTokenRepository.withHttpOnlyFalse())
                         // Spring's token is deferred: the cookie is only written when something reads it. A server-rendered page
                         // reads it in the template; an SPA never does, so we read the *request attribute* here. Reading the
-                        // attribute (not the raw supplier) resolves the one token Spring already made for this request —
-                        // calling supplier.get() directly would mint a fresh token per call and the client could never match it.
+                        // attribute (not the raw supplier) resolves the one token Spring already made for this request, // calling supplier.get() directly would mint a fresh token per call and the client could never match it.
                         .csrfTokenRequestHandler(new CsrfTokenRequestAttributeHandler() {
                             @Override
                             public void handle(jakarta.servlet.http.HttpServletRequest request,
@@ -81,8 +82,8 @@ public class SecurityConfig {
                             }
                         }))
                 .authorizeHttpRequests(auth -> auth
-                        .requestMatchers("/api/auth/login", "/api/auth/me").permitAll()
-                        // Read is public (ADR-0012): anyone can view the roster — this is a portfolio piece and the shop
+                        .requestMatchers("/api/auth/login", "/api/auth/me", "/api/auth/demo").permitAll()
+                        // Read is public (ADR-0012): anyone can view the roster, this is a portfolio piece and the shop
                         // week is not secret. Every write (PUT/POST/DELETE) stays manager-only.
                         .requestMatchers(HttpMethod.GET, "/api/shift/**").permitAll()
                         .requestMatchers("/api/**").hasRole("MANAGER")

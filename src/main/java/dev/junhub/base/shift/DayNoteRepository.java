@@ -8,7 +8,7 @@ import java.util.List;
 
 public interface DayNoteRepository extends JpaRepository<DayNote, LocalDate> {
 
-    /** Every note in [from, to] inclusive — one query per week view / scheduler call. */
+    /** Every note in [from, to] inclusive, one query per week view / scheduler call. */
     List<DayNote> findByDayBetweenOrderByDay(LocalDate from, LocalDate to);
 
     List<DayNote> findAllByOrderByDay();

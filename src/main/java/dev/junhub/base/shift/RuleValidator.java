@@ -7,15 +7,15 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Pure functions: evaluates a week's assignments against the rules. No DB access, no Spring — trivially unit-testable.
+ * Pure functions: evaluates a week's assignments against the rules. No DB access, no Spring, trivially unit-testable.
  *
  * Rules (v1):
- *  R1 availability   — staff must be available on the shift's weekday
- *  R2 one-per-day    — a person works at most one shift per day
- *  R3 max hours      — weekly minutes must not exceed max_hours_week * 60
- *  R4 min hours      — weekly minutes should reach min_hours_week * 60 (warning, not error)
- *  R5 staffing       — every active template must have exactly headcount assignments (unfilled / overfilled)
- *  R6 rest            — the gap between the END of one shift and the START of the next for the same person
+ *  R1 availability, staff must be available on the shift's weekday
+ *  R2 one-per-day, a person works at most one shift per day
+ *  R3 max hours, weekly minutes must not exceed max_hours_week * 60
+ *  R4 min hours, weekly minutes should reach min_hours_week * 60 (warning, not error)
+ *  R5 staffing, every active template must have exactly headcount assignments (unfilled / overfilled)
+ *  R6 rest, the gap between the END of one shift and the START of the next for the same person
  *                       (ADR-0009): < REST_ERROR_HOURS is an error, < REST_WARN_HOURS a warning. Measured on the
  *                       absolute timeline, so it also catches Sun-night → Mon-morning when the caller passes
  *                       neighbouring weeks' assignments in.
@@ -45,14 +45,14 @@ public final class RuleValidator {
 
     /** Below this many hours between shifts is a hard error (ADR-0009). Tune per shop. */
     public static final int REST_ERROR_HOURS = 10;
-    /** Below this many hours is a warning — allowed, but the scheduler avoids it when it can. */
+    /** Below this many hours is a warning, allowed, but the scheduler avoids it when it can. */
     public static final int REST_WARN_HOURS = 12;
 
     private RuleValidator() {}
 
     /**
      * @param assignments may contain rows from neighbouring weeks; only rows whose weekStart equals
-     *                    {@code weekStart} are evaluated for R1–R5, while R6 (rest) looks at all of them so a
+     *                    {@code weekStart} are evaluated for R1-R5, while R6 (rest) looks at all of them so a
      *                    Sunday-night → Monday-morning collision across the boundary is caught (ADR-0009).
      */
     public static List<Violation> validate(LocalDate weekStart,
@@ -60,7 +60,7 @@ public final class RuleValidator {
                                            List<Assignment> assignments,
                                            Map<Long, Staff> staffById) {
         List<Violation> out = new ArrayList<>();
-        // R6 — every pair of the same person's shifts, on the absolute timeline (so overnight and week
+        // R6, every pair of the same person's shifts, on the absolute timeline (so overnight and week
         // boundaries are just timestamps). Sorted per person so only neighbours need checking.
         out.addAll(restViolations(assignments));
         List<Assignment> thisWeek = new ArrayList<>();
@@ -118,7 +118,7 @@ public final class RuleValidator {
 
 
 
-        // R7 — senior cover (ADR-0010). Only for templates that have at least one assignment: an empty slot
+        // R7, senior cover (ADR-0010). Only for templates that have at least one assignment: an empty slot
         // is R5's problem, and reporting both would be noise.
         Map<Long, Boolean> hasSenior = new HashMap<>();
         for (Assignment a : assignments) {
@@ -176,7 +176,7 @@ public final class RuleValidator {
 
     /**
      * R6. For each staff member, sort shifts by start time and check each consecutive pair. Non-consecutive
-     * pairs are always further apart than the consecutive ones *unless shifts overlap* — and an overlap is
+     * pairs are always further apart than the consecutive ones *unless shifts overlap*, and an overlap is
      * itself a negative gap on the consecutive pair, so it is reported there.
      */
     public static List<Violation> restViolations(List<Assignment> assignments) {

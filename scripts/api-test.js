@@ -79,7 +79,7 @@ async function call(method, path, body, { raw = false } = {}) {
   c("availability length 2 → 400", r.status === 400, r.status);
 
   console.log("=== templates ===");
-  r = await call("PUT", "/api/shift/templates", []); // start clean — the UI may have left rows
+  r = await call("PUT", "/api/shift/templates", []); // start clean, the UI may have left rows
   c("templates cleared before fixtures", r.status === 200 && r.json.length === 0);
   const tplIn = [
     { id: null, dayOfWeek: 0, startTime: "09:00:00", endTime: "17:00:00", headcount: 1, label: "Open", active: true },
@@ -160,7 +160,7 @@ async function call(method, path, body, { raw = false } = {}) {
   r = await call("POST", `/api/shift/auto?weekStart=${week}&seed=1`);
   c("auto with no senior available → slot unfilled, never junior-only", r.json.assigned === 0 && r.json.unfilled === 2 && r.json.week.assignments.length === 0, { assigned: r.json.assigned, unfilled: r.json.unfilled });
   // restore the standard roster + clean this template. replaceAll re-creates rows with NEW ids, so
-  // every id captured earlier (alice/bob/cleo) is stale from here on — re-read them.
+  // every id captured earlier (alice/bob/cleo) is stale from here on, re-read them.
   r = await call("PUT", "/api/shift/staff", staffIn);
   alice = r.json.find((x) => x.name === "Alice");
   bob = r.json.find((x) => x.name === "Bob");
@@ -233,7 +233,7 @@ async function call(method, path, body, { raw = false } = {}) {
   c("month: Jan 2027 is empty but valid (Mondays 12/28 … 1/25)", r.status === 200 && r.json.weeks[0] === "2026-12-28" && r.json.weeks.at(-1) === "2027-01-25" && r.json.assignments.length === 0, r.json.weeks);
   r = await call("GET", "/api/shift/month?month=2026-12-01");
   c("month: bad format → 400", r.status === 400, r.status);
-  // (anonymous access to /month is covered in the auth block at the top — same rule as the other GETs)
+  // (anonymous access to /month is covered in the auth block at the top, same rule as the other GETs)
   await call("PUT", `/api/shift/week?weekStart=2026-12-07`, []);
   await call("PUT", `/api/shift/week?weekStart=2026-12-14`, []);
   await call("PUT", "/api/shift/templates", []);
@@ -282,6 +282,19 @@ async function call(method, path, body, { raw = false } = {}) {
   c("after logout: PUT → 401 again", r.status === 401, r.status);
   r = await call("GET", "/api/auth/me");
   c("after logout: /me says not authenticated", r.status === 200 && r.json.authenticated === false, r.json);
+  c("/me advertises demoLogin=true on this instance (ADR-0014)", r.json.demoLogin === true, r.json);
+  r = await call("POST", "/api/auth/demo", {});
+  c("after logout: /me still has the XSRF cookie, so demo sign-in → 200 + demo=true", r.status === 200 && r.json.demo === true, r.json);
+  r = await call("GET", "/api/auth/me");
+  c("demo session: /me authenticated=true demo=true", r.status === 200 && r.json.authenticated === true && r.json.demo === true, r.json);
+  r = await call("PUT", "/api/shift/staff", []);
+  c("demo session can write (it is the manager session)", r.status === 200, r.status);
+  r = await call("POST", "/api/auth/logout", {});
+  c("logout → 200", r.status === 200);
+  { const saved = cookie, savedX = xsrf; cookie = ""; xsrf = "";
+    r = await call("POST", "/api/auth/demo", {});
+    c("demo sign-in with NO cookies → 403 (CSRF gate, not a free session)", r.status === 403, r.status);
+    cookie = saved; xsrf = savedX; }
 
   const passed = checks.filter((x) => x[1]).length;
   console.log(`\n${passed}/${checks.length} passed`);

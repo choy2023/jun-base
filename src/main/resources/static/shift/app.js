@@ -1,4 +1,4 @@
-// jun-base · shift-planner — vanilla DOM, no framework, no build step.
+// jun-base · shift-planner, vanilla DOM, no framework, no build step.
 // Layout: a thin API client with CSRF, a tiny store, and three renderers (staff list, templates, week grid).
 import { t, init as i18nInit, onChange, switcher, getLang } from "/base/i18n.js";
 
@@ -13,7 +13,7 @@ const DAY_KEY = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
 // ------------------------------------------------------------------ state
 const S = {
   staff: [], templates: [], week: null, weekDate: monday(new Date()), canEdit: false,
-  view: "week", monthDate: new Date(), month: null,
+  view: "week", monthDate: new Date(), month: null, demoLogin: false, demo: false,
   dragStaffId: null, seed: 1,
 };
 function monday(d) {
@@ -24,7 +24,7 @@ function iso(d) { return d.toISOString().slice(0, 10); }
 function fmtWeek(d) {
   const end = new Date(d); end.setDate(end.getDate() + 6);
   const opt = { month: "short", day: "numeric" };
-  return `${d.toLocaleDateString(getLang() === "en" ? "en-NZ" : getLang(), opt)} – ${end.toLocaleDateString(getLang() === "en" ? "en-NZ" : getLang(), opt)}`;
+  return `${d.toLocaleDateString(getLang() === "en" ? "en-NZ" : getLang(), opt)}-${end.toLocaleDateString(getLang() === "en" ? "en-NZ" : getLang(), opt)}`;
 }
 
 // ------------------------------------------------------------------ api
@@ -53,6 +53,7 @@ async function api(method, path, body) {
 }
 const API = {
   me: () => api("GET", "/api/auth/me"),
+  demoLogin: () => api("POST", "/api/auth/demo", {}),
   login: (password) => api("POST", "/api/auth/login", { password }),
   logout: () => api("POST", "/api/auth/logout", {}),
   staff: () => api("GET", "/api/shift/staff"),
@@ -70,16 +71,16 @@ function toast(msg, ok = true) {
   const el = $("#toast"); el.textContent = msg; el.className = `toast ${ok ? "ok" : "err"}`; el.hidden = false;
   clearTimeout(toast._t); toast._t = setTimeout(() => { el.hidden = true; }, 2600);
 }
-// "22:00–02:00" for a day shift; "22:00–02:00+1" when it crosses midnight (ADR-0009: end <= start → next day).
+// "22:00-02:00" for a day shift; "22:00-02:00+1" when it crosses midnight (ADR-0009: end <= start → next day).
 function tRange(x) {
   const a = x.startTime.slice(0, 5), b = x.endTime.slice(0, 5);
-  if (x.endTime > x.startTime) return `${a}–${b}`;
+  if (x.endTime > x.startTime) return `${a}-${b}`;
   const tip = t("time.nextDay", null, "ends next day");
-  return `${a}–${b}<sup class="next-day" title="${tip}">+1</sup>`;
+  return `${a}-${b}<sup class="next-day" title="${tip}">+1</sup>`;
 }
 function tRangePlain(x) {
   const a = x.startTime.slice(0, 5), b = x.endTime.slice(0, 5);
-  return x.endTime <= x.startTime ? `${a}–${b} (+1)` : `${a}–${b}`;
+  return x.endTime <= x.startTime ? `${a}-${b} (+1)` : `${a}-${b}`;
 }
 function addDays(d, n) { const x = new Date(d); x.setDate(x.getDate() + n); return x; }
 function fmtDayNum(isoDate) { const d = new Date(isoDate + "T00:00"); return `${d.getMonth() + 1}/${d.getDate()}`; }
@@ -102,6 +103,8 @@ async function boot() {
   try {
     const me = await API.me();
     S.canEdit = !!me.authenticated;
+    S.demoLogin = !!me.demoLogin;
+    S.demo = !!me.demo;
   } catch (e) { S.canEdit = false; }
   await enterApp();
 }
@@ -119,18 +122,27 @@ function applyMode() {
   document.body.classList.toggle("readonly", !S.canEdit);
   const bar = $("#readonly-bar");
   bar.hidden = S.canEdit;
+  $("#btn-demo").hidden = !S.demoLogin;
   $("#login-status").textContent = "";
 }
 
 // ------------------------------------------------------------------ wire events
 function wire() {
-  $("#btn-logout").addEventListener("click", async () => { try { await API.logout(); S.canEdit = false; applyMode(); renderAll(); toast(t("login.loggedOut", null, "Signed out — read-only.")); } catch (e) { toast(e.message, false); } });
+  $("#btn-logout").addEventListener("click", async () => { try { await API.logout(); S.canEdit = false; applyMode(); renderAll(); toast(t("login.loggedOut", null, "Signed out, read-only.")); } catch (e) { toast(e.message, false); } });
+  $("#btn-demo").addEventListener("click", async () => {
+    $("#login-status").textContent = "";
+    try {
+      const r = await API.demoLogin();
+      S.canEdit = true; S.demo = !!r.demo; applyMode(); renderAll();
+      toast(t("login.demoIn", null, "Signed in to the demo. Edit anything, it resets."));
+    } catch (e) { $("#login-status").textContent = e.message || String(e); }
+  });
   $("#login-form").addEventListener("submit", async (e) => {
     e.preventDefault();
     try {
       await API.login($("#pw").value);
       $("#pw").value = ""; $("#login-status").textContent = "";
-      S.canEdit = true; applyMode(); renderAll();
+      S.canEdit = true; S.demo = false; applyMode(); renderAll();
     } catch (err) {
       $("#login-status").innerHTML = `<span class="err">${esc(t("login.bad", null, "Wrong password."))}</span>`;
     }
@@ -141,7 +153,7 @@ function wire() {
     e.preventDefault();
     const name = $("#staff-name").value.trim(); if (!name) return;
     const days = $$("#staff-days input").map((i) => i.checked);
-    // role is a closed set (ADR-0010) — a <select>, never free text. Default TRIAL: a forgotten dropdown
+    // role is a closed set (ADR-0010), a <select>, never free text. Default TRIAL: a forgotten dropdown
     // must not silently make a new hire into a senior.
     const s = { name, maxHoursPerWeek: +$("#staff-max").value || 40, minHoursPerWeek: +$("#staff-min").value || 0, availability: days, active: true, role: $("#staff-role").value || "TRIAL" };
     try {
@@ -176,13 +188,13 @@ function wire() {
   // templates
   $("#tpl-form").addEventListener("submit", async (e) => {
     e.preventDefault();
-    // Validate here instead of relying on the browser's silent "required/min" blocking — the user deserves a reason.
+    // Validate here instead of relying on the browser's silent "required/min" blocking, the user deserves a reason.
     const start = $("#tpl-start").value, end = $("#tpl-end").value;
     const head = +$("#tpl-head").value;
     if (!start || !end) { toast(t("tpl.err.needTime", null, "Start and end time are required."), false); return; }
     // Overnight is allowed (ADR-0009): end <= start means it finishes the next day. The live preview
     // under the inputs says so, so a 24h shift from equal times is never a surprise.
-    if (!Number.isInteger(head) || head < 1 || head > 20) { toast(t("tpl.err.head", null, "People must be 1–20."), false); return; }
+    if (!Number.isInteger(head) || head < 1 || head > 20) { toast(t("tpl.err.head", null, "People must be 1-20."), false); return; }
     const tpl = { dayOfWeek: +$("#tpl-day").value, startTime: start + ":00", endTime: end + ":00",
       headcount: head, label: $("#tpl-label").value.trim() || null, active: true };
     try {
@@ -455,7 +467,7 @@ function renderWeek() {
       <div class="wg-row" data-sid="${s.id}">
         <div class="wg-name" draggable="${S.canEdit}" data-dragstaff="${s.id}" title="${S.canEdit ? "Drag to a day" : ""}">
           <b>${esc(s.name)}</b>
-          <span class="muted small mono ${mins[s.id] > s.maxHoursPerWeek * 60 ? "over" : ""}">${mins[s.id] ? hhmm(mins[s.id]) : "–"} / ${s.maxHoursPerWeek}h</span>
+          <span class="muted small mono ${mins[s.id] > s.maxHoursPerWeek * 60 ? "over" : ""}">${mins[s.id] ? hhmm(mins[s.id]) : "-"} / ${s.maxHoursPerWeek}h</span>
         </div>
         ${DAY.map((_, dow) => {
           const cell = w.assignments.filter((a) => a.staffId === s.id && a.dayOfWeek === dow);
@@ -465,7 +477,7 @@ function renderWeek() {
             ${cell.map((a) => `<span class="shift ${a.pinned ? "pin" : ""}" title="${esc(a.label || "")} ${tRangePlain(a)}">
               <i>${tRange(a)}</i>${a.pinned ? " 📌" : ""}${S.canEdit ? `<button class="rm" data-rm="${a.id}" title="Remove">×</button>` : ""}</span>`).join("")}
             ${available && !closed && cell.length === 0 ? (S.canEdit ? `<button class="add" data-add="${dow}" title="Add shift">+</button>` : `<span class="empty-slot" aria-hidden="true">·</span>`) : ""}
-            ${closed && cell.length === 0 ? `<span class="closed-x" title="${esc(t("day.closedHint", null, "Closed — no shifts"))}">✕</span>` : ""}
+            ${closed && cell.length === 0 ? `<span class="closed-x" title="${esc(t("day.closedHint", null, "Closed, no shifts"))}">✕</span>` : ""}
           </div>`;
         }).join("")}
       </div>`).join("")}`;
@@ -474,7 +486,7 @@ function renderWeek() {
   // Falls back to the server's English message for anything unknown.
   function violationText(x) {
     const d = x.detail || {}, who = x.staffName || "";
-    const tRangeOf = (s, e) => `${s.slice(0, 5)}–${e.slice(0, 5)}${e <= s ? "+1" : ""}`;
+    const tRangeOf = (s, e) => `${s.slice(0, 5)}-${e.slice(0, 5)}${e <= s ? "+1" : ""}`;
     switch (x.code) {
       case "R1_AVAILABILITY": return t("viol.r1", { who, day: dayNames()[d.day] }, `${who} is not available on ${dayNames()[d.day]}`);
       case "R2_DOUBLE_DAY":   return t("viol.r2", { who, day: dayNames()[d.day] }, `${who} has more than one shift on ${dayNames()[d.day]}`);

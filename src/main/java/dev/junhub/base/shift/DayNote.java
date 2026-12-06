@@ -19,7 +19,7 @@ import java.time.LocalDate;
 
 /**
  * A one-off date that overrides the recurring templates (ADR-0011).
- * {@code CLOSED} — no shift exists on that date. {@code NOTE} — open as usual, with a note.
+ * {@code CLOSED}, no shift exists on that date. {@code NOTE}, open as usual, with a note.
  * One row per date; it is not tied to a week, which is what makes it accumulate like a calendar.
  */
 @Entity
@@ -31,7 +31,7 @@ public class DayNote {
 
     public enum Kind { CLOSED, NOTE }
 
-    /** The date itself is the primary key — a day is closed or noted once, never twice. */
+    /** The date itself is the primary key, a day is closed or noted once, never twice. */
     @Id
     @Column(name = "day", nullable = false)
     private LocalDate day;

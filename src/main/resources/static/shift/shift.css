@@ -1,4 +1,4 @@
-/* jun-base · shift-planner — grid, side panels, login. Colours/typography come from base.css. */
+/* jun-base · shift-planner, grid, side panels, login. Colours/typography come from base.css. */
 .narrow { max-width: 420px; }
 .grid-main { display: grid; grid-template-columns: 320px 1fr; gap: 16px; align-items: start; }
 .side { display: grid; gap: 16px; }
