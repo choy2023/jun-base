@@ -27,7 +27,7 @@
   "tpl.start": "開始",
   "tpl.end": "終了",
   "tpl.head": "人数",
-  "tpl.label": "ラベル（任意）",
+  "tpl.label": "ラベル",
   "tpl.add": "追加",
   "tpl.added": "テンプレートを追加しました。",
   "tpl.empty": "テンプレートがありません。",
@@ -105,6 +105,13 @@
   "month.title": "{y}年{m}月",
   "login.demo": "デモログイン",
   "login.demoIn": "デモでログインしました · 自由に編集できます",
-  "landing.next1": "変更ログ: 誰がいつ何を変えたか",
-  "landing.next2": "シフトラベルのプリセット(オープニング / ミドル / クローズ)と色"
+  "landing.next1": "変更ログ: マネージャーが複数になったら (現在は1名)",
+  "label.none": "ラベルなし",
+  "label.custom": "自由入力…",
+  "label.opening": "オープニング",
+  "label.middle": "ミドル",
+  "label.close": "クローズ",
+  "label.late": "深夜",
+  "label.open": "オープン",
+  "label.weekend": "週末"
 }

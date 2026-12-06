@@ -27,7 +27,7 @@
   "tpl.start": "시작",
   "tpl.end": "종료",
   "tpl.head": "인원",
-  "tpl.label": "라벨 (선택)",
+  "tpl.label": "라벨",
   "tpl.add": "추가",
   "tpl.added": "템플릿 추가됨.",
   "tpl.empty": "템플릿이 없어.",
@@ -105,6 +105,13 @@
   "month.title": "{y}년 {m}월",
   "login.demo": "데모 로그인",
   "login.demoIn": "데모로 로그인했어요 · 마음껏 편집해 보세요",
-  "landing.next1": "체인지 로그: 누가 언제 무엇을 바꿨는지",
-  "landing.next2": "시프트 라벨 프리셋(오프닝 / 미들 / 마감)과 색상"
+  "landing.next1": "체인지 로그: 매니저가 여러 명이 되면 (지금은 한 명)",
+  "label.none": "라벨 없음",
+  "label.custom": "직접 입력…",
+  "label.opening": "오프닝",
+  "label.middle": "미들",
+  "label.close": "마감",
+  "label.late": "심야",
+  "label.open": "오픈",
+  "label.weekend": "주말"
 }

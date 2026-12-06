@@ -1,0 +1,11 @@
+{
+  "label.none": "No label",
+  "label.custom": "Custom…",
+  "label.opening": "Opening",
+  "label.middle": "Middle",
+  "label.close": "Close",
+  "label.late": "Late",
+  "label.open": "Open",
+  "label.weekend": "Weekend",
+  "tpl.label": "Label"
+}

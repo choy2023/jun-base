@@ -72,6 +72,12 @@ function toast(msg, ok = true) {
   clearTimeout(toast._t); toast._t = setTimeout(() => { el.hidden = true; }, 2600);
 }
 // "22:00-02:00" for a day shift; "22:00-02:00+1" when it crosses midnight (ADR-0009: end <= start → next day).
+/** Chip-only variant: drop ":00" on whole hours so a labelled chip ("오프닝 10:20-17") still fits a cell. */
+function tRangeShort(x) {
+  const a = x.startTime.slice(0, 5).replace(":00", ""), b = x.endTime.slice(0, 5).replace(":00", "");
+  const tip = t("time.nextDay", null, "ends next day");
+  return x.endTime > x.startTime ? `${a}-${b}` : `${a}-${b}<sup class="next-day" title="${tip}">+1</sup>`;
+}
 function tRange(x) {
   const a = x.startTime.slice(0, 5), b = x.endTime.slice(0, 5);
   if (x.endTime > x.startTime) return `${a}-${b}`;
@@ -84,6 +90,12 @@ function tRangePlain(x) {
 }
 function addDays(d, n) { const x = new Date(d); x.setDate(x.getDate() + n); return x; }
 function fmtDayNum(isoDate) { const d = new Date(isoDate + "T00:00"); return `${d.getMonth() + 1}/${d.getDate()}`; }
+// Label presets (ADR-0015). Stored as the English key, never the translated word, so the DB stays
+// language-neutral and a KO/JA reader sees their own word for the same row. Anything else is a
+// free-text label and gets the neutral colour.
+const LABEL_PRESETS = ["opening", "middle", "close", "late", "open", "weekend"];
+function labelText(key) { return key ? t(`label.${key}`, null, key) : ""; }
+function labelClass(key) { return LABEL_PRESETS.includes(key) ? `lb-${key}` : ""; }
 function ym(d) { return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`; }
 function fmtDateShort(isoDate) { const d = new Date(isoDate + "T00:00"); return `${d.getMonth() + 1}/${d.getDate()}`; }
 function hhmm(mins) { return `${Math.floor(mins / 60)}h${mins % 60 ? ` ${mins % 60}m` : ""}`; }
@@ -196,10 +208,10 @@ function wire() {
     // under the inputs says so, so a 24h shift from equal times is never a surprise.
     if (!Number.isInteger(head) || head < 1 || head > 20) { toast(t("tpl.err.head", null, "People must be 1-20."), false); return; }
     const tpl = { dayOfWeek: +$("#tpl-day").value, startTime: start + ":00", endTime: end + ":00",
-      headcount: head, label: $("#tpl-label").value.trim() || null, active: true };
+      headcount: head, label: readLabelInput(), active: true };
     try {
       S.templates = await api("PUT", "/api/shift/templates", [...S.templates.map(toTplIn), tpl]);
-      $("#tpl-label").value = ""; renderTemplates(); toast(t("tpl.added", null, "Template added.")); loadWeek();
+      setLabelInput(""); renderTemplates(); toast(t("tpl.added", null, "Template added.")); loadWeek();
     } catch (err) { toast(err.message, false); }
   });
   // live length preview under the time inputs: "8h" or "4h · ends next day" (ADR-0009)
@@ -237,6 +249,7 @@ function wire() {
   $("#week-prev").addEventListener("click", () => step(-1));
   $("#week-next").addEventListener("click", () => step(1));
   $("#view-week").addEventListener("click", () => setView("week"));
+  buildLabelSelect();
   $("#view-month").addEventListener("click", () => setView("month"));
   $("#btn-auto").addEventListener("click", async () => { try { const r = await API.auto(S.weekDate, S.seed++); S.week = r.week; renderWeek(); toast(t("week.autoDone", { a: r.assigned, u: r.unfilled }, `Placed ${r.assigned}, ${r.unfilled} unfilled.`)); } catch (e) { toast(e.message, false); } });
   $("#btn-reroll").addEventListener("click", async () => { try { const r = await API.auto(S.weekDate, (S.seed = Math.floor(Math.random() * 1e9))); S.week = r.week; renderWeek(); toast(t("week.rerolled", null, "Re-rolled.")); } catch (e) { toast(e.message, false); } });
@@ -349,7 +362,7 @@ function renderMonth() {
       const todays = byDate[date] || [];
       cells.push(`<div class="mo-cell ${inMonth ? "" : "out"} ${closed ? "closed" : ""}" data-date="${date}">
         <div class="mo-date">${dt.getDate()}${n ? ` <span class="mo-flag ${n.kind.toLowerCase()}">${closed ? t("day.closedShort", null, "closed") : "✎"}</span>` : ""}</div>
-        ${todays.map((a) => `<span class="mo-shift${a.pinned ? " pin" : ""}" title="${esc(a.staffName)} ${tRangePlain(a)}">${esc(a.staffName)} <i>${a.startTime.slice(0, 5)}</i></span>`).join("")}
+        ${todays.map((a) => `<span class="mo-shift ${labelClass(a.label)}${a.pinned ? " pin" : ""}" title="${esc(a.staffName)} · ${esc(labelText(a.label))} ${tRangePlain(a)}">${esc(a.staffName)} <i>${a.startTime.slice(0, 5)}</i></span>`).join("")}
         ${n && n.kind === "NOTE" && n.note ? `<div class="mo-note muted">${esc(n.note)}</div>` : ""}
       </div>`);
     }
@@ -360,6 +373,27 @@ function renderMonth() {
   }</tbody><tfoot><tr><td data-i18n="month.total">Total</td><td>${hhmm(m.totalMinutes)}</td><td>${m.assignments.length}</td></tr></tfoot>`;
 }
 
+function buildLabelSelect() {
+  const sel = $("#tpl-label-preset");
+  const opts = [`<option value="">${esc(t("label.none", null, "No label"))}</option>`]
+    .concat(LABEL_PRESETS.map((k) => `<option value="${k}">${esc(labelText(k))}</option>`))
+    .concat([`<option value="__custom">${esc(t("label.custom", null, "Custom…"))}</option>`]);
+  const prev = sel.value;
+  sel.innerHTML = opts.join("");
+  if ([...sel.options].some((o) => o.value === prev)) sel.value = prev;
+  sel.onchange = () => { $("#tpl-label").hidden = sel.value !== "__custom"; };
+}
+function setLabelInput(label) {
+  const sel = $("#tpl-label-preset"), txt = $("#tpl-label");
+  if (!label) { sel.value = ""; txt.value = ""; txt.hidden = true; }
+  else if (LABEL_PRESETS.includes(label)) { sel.value = label; txt.value = ""; txt.hidden = true; }
+  else { sel.value = "__custom"; txt.value = label; txt.hidden = false; }
+}
+function readLabelInput() {
+  const sel = $("#tpl-label-preset");
+  if (sel.value === "__custom") return $("#tpl-label").value.trim() || null;
+  return sel.value || null;
+}
 function shiftWeek(d) { S.weekDate = monday(new Date(S.weekDate.getTime() + d * 7 * 864e5)); $("#week-date").value = iso(S.weekDate); loadWeek(); }
 function pickTemplate(dow) {
   const list = S.templates.filter((x) => x.active && x.dayOfWeek === dow);
@@ -422,7 +456,7 @@ function renderTemplates() {
     <div class="tpl-day"><div class="tpl-dow" data-i18n="day.${DAY_KEY[i]}">${DAY[i]}</div>
       ${list.map((x) => `
         <div class="item ${x.active ? "" : "inactive"}" data-id="${x.id}">
-          <div class="item-main"><b>${tRange(x)}</b>${x.label ? `<span class="muted small">${esc(x.label)}</span>` : ""}</div>
+          <div class="item-main"><b>${tRange(x)}</b>${x.label ? `<span class="muted small">${esc(labelText(x.label))}</span>` : ""}</div>
           <div class="item-act edit-only">
             <button class="icon-btn sm" data-act="head" data-d="-1">−</button><span class="mono">${x.headcount}</span><button class="icon-btn sm" data-act="head" data-d="1">+</button>
             <button class="icon-btn sm danger" data-act="del">✕</button>
@@ -474,8 +508,8 @@ function renderWeek() {
           const available = s.availability[dow];
           const closed = (dayNote[iso(addDays(S.weekDate, dow))] || {}).kind === "CLOSED";
           return `<div class="wg-cell ${available ? "" : "off"} ${closed ? "closed" : ""} ${cell.length > 1 ? "multi" : ""}" data-dow="${dow}" data-sid="${s.id}">
-            ${cell.map((a) => `<span class="shift ${a.pinned ? "pin" : ""}" title="${esc(a.label || "")} ${tRangePlain(a)}">
-              <i>${tRange(a)}</i>${a.pinned ? " 📌" : ""}${S.canEdit ? `<button class="rm" data-rm="${a.id}" title="Remove">×</button>` : ""}</span>`).join("")}
+            ${cell.map((a) => `<span class="shift ${a.pinned ? "pin" : ""} ${labelClass(a.label)}" title="${esc(labelText(a.label))} ${tRangePlain(a)}">
+              ${labelClass(a.label) ? `<b>${esc(labelText(a.label))}</b><i>${tRangeShort(a)}</i>` : `<i>${tRange(a)}</i>`}${a.pinned ? " 📌" : ""}${S.canEdit ? `<button class="rm" data-rm="${a.id}" title="Remove">×</button>` : ""}</span>`).join("")}
             ${available && !closed && cell.length === 0 ? (S.canEdit ? `<button class="add" data-add="${dow}" title="Add shift">+</button>` : `<span class="empty-slot" aria-hidden="true">·</span>`) : ""}
             ${closed && cell.length === 0 ? `<span class="closed-x" title="${esc(t("day.closedHint", null, "Closed, no shifts"))}">✕</span>` : ""}
           </div>`;
@@ -492,9 +526,9 @@ function renderWeek() {
       case "R2_DOUBLE_DAY":   return t("viol.r2", { who, day: dayNames()[d.day] }, `${who} has more than one shift on ${dayNames()[d.day]}`);
       case "R3_MAX_HOURS":    return t("viol.r3", { who, hours: d.hours.toFixed(1), max: d.limit }, `${who}: ${d.hours.toFixed(1)}h exceeds max ${d.limit}h`);
       case "R4_MIN_HOURS":    return t("viol.r4", { who, hours: d.hours.toFixed(1), min: d.limit }, `${who}: ${d.hours.toFixed(1)}h below min ${d.limit}h`);
-      case "R5_UNDERSTAFFED": return t("viol.r5u", { day: dayNames()[d.day], range: tRangeOf(d.startTime, d.endTime), label: d.label, need: d.need, have: d.have }, `${dayNames()[d.day]} ${d.label} needs ${d.need}, has ${d.have}`);
-      case "R5_OVERSTAFFED":  return t("viol.r5o", { day: dayNames()[d.day], range: tRangeOf(d.startTime, d.endTime), label: d.label, need: d.need, have: d.have }, `${dayNames()[d.day]} ${d.label} needs ${d.need}, has ${d.have}`);
-      case "R7_NO_SENIOR":     return t("viol.r7", { day: dayNames()[d.day], range: tRangeOf(d.startTime, d.endTime), label: d.label, have: d.have }, `${dayNames()[d.day]} ${d.label} has ${d.have} staffed but no senior`);
+      case "R5_UNDERSTAFFED": return t("viol.r5u", { day: dayNames()[d.day], range: tRangeOf(d.startTime, d.endTime), label: labelText(d.label), need: d.need, have: d.have }, `${dayNames()[d.day]} ${d.label} needs ${d.need}, has ${d.have}`);
+      case "R5_OVERSTAFFED":  return t("viol.r5o", { day: dayNames()[d.day], range: tRangeOf(d.startTime, d.endTime), label: labelText(d.label), need: d.need, have: d.have }, `${dayNames()[d.day]} ${d.label} needs ${d.need}, has ${d.have}`);
+      case "R7_NO_SENIOR":     return t("viol.r7", { day: dayNames()[d.day], range: tRangeOf(d.startTime, d.endTime), label: labelText(d.label), have: d.have }, `${dayNames()[d.day]} ${d.label} has ${d.have} staffed but no senior`);
       case "R6_REST":
       case "R6_REST_SHORT":   return t("viol.r6", { who, gap: gapText(d.gapMinutes), fromDay: dayNames()[d.fromDay], fromTime: d.fromTime.slice(0, 5), toDay: dayNames()[d.toDay], toTime: d.toTime.slice(0, 5) },
                                          `${who}: only ${gapText(d.gapMinutes)} between ${dayNames()[d.fromDay]} ${d.fromTime.slice(0, 5)} and ${dayNames()[d.toDay]} ${d.toTime.slice(0, 5)}`);
@@ -514,6 +548,6 @@ function renderWeek() {
 }
 
 // ------------------------------------------------------------------ start
-onChange(() => { renderStaffDays(); renderStaff(); renderTemplates(); if (S.week) renderWeek(); });
+onChange(() => { buildLabelSelect(); renderStaffDays(); renderStaff(); renderTemplates(); if (S.week) renderWeek(); if (S.month && S.view === "month") renderMonth(); });
 renderStaffDays();
 boot();

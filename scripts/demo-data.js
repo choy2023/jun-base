@@ -32,13 +32,13 @@ const STAFF = [
   { name: "SARAH", role: "MANAGER", avail: [1, 1, 0, 0, 1, 0, 0] },
 ];
 const TEMPLATES = [
-  { dayOfWeek: 0, startTime: "10:20:00", endTime: "17:00:00", headcount: 1, label: "Opening", active: true },
-  { dayOfWeek: 0, startTime: "17:00:00", endTime: "22:00:00", headcount: 2, label: "Close", active: true },
+  { dayOfWeek: 0, startTime: "10:20:00", endTime: "17:00:00", headcount: 1, label: "opening", active: true },
+  { dayOfWeek: 0, startTime: "17:00:00", endTime: "22:00:00", headcount: 2, label: "close", active: true },
   { dayOfWeek: 1, startTime: "17:00:00", endTime: "22:00:00", headcount: 2, label: "", active: true },
-  { dayOfWeek: 2, startTime: "10:20:00", endTime: "17:00:00", headcount: 1, label: "Opening", active: true },
+  { dayOfWeek: 2, startTime: "10:20:00", endTime: "17:00:00", headcount: 1, label: "opening", active: true },
   { dayOfWeek: 2, startTime: "17:00:00", endTime: "22:00:00", headcount: 2, label: "", active: true },
   { dayOfWeek: 3, startTime: "17:00:00", endTime: "22:00:00", headcount: 2, label: "", active: true },
-  { dayOfWeek: 4, startTime: "17:00:00", endTime: "02:00:00", headcount: 2, label: "Late close", active: true },
+  { dayOfWeek: 4, startTime: "17:00:00", endTime: "02:00:00", headcount: 2, label: "late", active: true },
   { dayOfWeek: 5, startTime: "10:00:00", endTime: "18:00:00", headcount: 2, label: "", active: true },
 ];
 

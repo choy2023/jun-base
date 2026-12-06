@@ -211,6 +211,21 @@ async function call(method, path, body, { raw = false } = {}) {
   await call("PUT", `/api/shift/week?weekStart=${week}`, []);
   await call("PUT", "/api/shift/templates", []);
 
+  console.log("=== label presets (ADR-0015) ===");
+  // The label is a plain string; the preset vocabulary is a front-end concern. The API must store and return the
+  // key verbatim so the DB stays language-neutral (never the translated word).
+  r = await call("PUT", "/api/shift/templates", [
+    { id: null, dayOfWeek: 5, startTime: "09:00:00", endTime: "13:00:00", headcount: 1, label: "opening", active: true },
+    { id: null, dayOfWeek: 5, startTime: "14:00:00", endTime: "18:00:00", headcount: 1, label: "Team lunch rush", active: true },
+    { id: null, dayOfWeek: 6, startTime: "10:00:00", endTime: "16:00:00", headcount: 1, label: null, active: true },
+  ]);
+  c("labels: preset key, free text and null all accepted", r.status === 200 && r.json.length === 3, r.status);
+  c("labels: returned verbatim (key stays 'opening', custom stays as typed, null stays null)",
+    r.json[0].label === "opening" && r.json[1].label === "Team lunch rush" && r.json[2].label === null, r.json.map((x) => x.label));
+  r = await call("PUT", "/api/shift/templates", [{ id: null, dayOfWeek: 0, startTime: "09:00:00", endTime: "13:00:00", headcount: 1, label: "x".repeat(41), active: true }]);
+  c("labels: 41 chars → 400 (column is varchar(40))", r.status === 400, r.status);
+  await call("PUT", "/api/shift/templates", []);
+
   console.log("=== month view (ADR-0013) ===");
   // The day-notes block cleared the templates; make a fresh 5h Monday template so two weeks can carry one shift each.
   r = await call("PUT", "/api/shift/templates", [

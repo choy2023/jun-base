@@ -163,6 +163,8 @@ body.month-mode .main-col { order: 1; }
 #month-wrap { display: grid; grid-template-columns: 1fr 260px; gap: 18px; margin-top: 12px; align-items: start; }
 #month-wrap[hidden] { display: none; }
 .month-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 1px; background: var(--border); border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
+/* display:contents lets the seven header cells sit in the grid themselves; as a wrapper it would occupy one cell and stack them vertically. */
+.mo-head { display: contents; }
 .mo-head > div { background: var(--bg-card); color: var(--text-dim); font-size: 11px; text-transform: uppercase; letter-spacing: .04em; padding: 6px 8px; }
 .mo-cell { background: var(--bg-card); min-height: 92px; padding: 6px 7px; font-size: 12px; display: flex; flex-direction: column; gap: 3px; }
 .mo-cell.out { opacity: .45; }
@@ -181,3 +183,18 @@ body.month-mode .main-col { order: 1; }
 .month-table td:first-child { text-align: left; }
 .month-table tfoot td { font-weight: 600; border-top: 2px solid var(--border); }
 @media (max-width: 900px) { #month-wrap { grid-template-columns: 1fr; } .mo-cell { min-height: 64px; padding: 4px; } .mo-shift i { display: none; } }
+
+/* ---- label presets (ADR-0015): colour is the only signal, the word is in the chip and the title ---- */
+.shift b { font-weight: 600; font-size: 11px; opacity: .95; margin-right: 5px; white-space: nowrap; }
+.shift.lb-opening  { background: #2f7fd1; }   /* morning: cool blue */
+.shift.lb-middle   { background: #5a8f3d; }   /* mid: green */
+.shift.lb-close    { background: #7a4fb3; }   /* evening: purple */
+.shift.lb-late     { background: #b8453f; }   /* overnight: red */
+.shift.lb-open     { background: #2f7fd1; }
+.shift.lb-weekend  { background: #c47a1e; }   /* weekend: amber */
+.mo-shift.lb-opening  { --lb: #2f7fd1; } .mo-shift.lb-middle { --lb: #5a8f3d; }
+.mo-shift.lb-close    { --lb: #7a4fb3; } .mo-shift.lb-late    { --lb: #b8453f; }
+.mo-shift.lb-open     { --lb: #2f7fd1; } .mo-shift.lb-weekend { --lb: #c47a1e; }
+.mo-shift[class*="lb-"] { border-color: var(--lb); background: color-mix(in srgb, var(--lb) 18%, var(--bg)); }
+.mo-shift[class*="lb-"]::before { content: ""; display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--lb); margin-right: 4px; vertical-align: middle; }
+#tpl-label-preset { min-width: 0; }
