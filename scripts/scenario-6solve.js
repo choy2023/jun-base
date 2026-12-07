@@ -49,17 +49,36 @@ function seniorCovered(seat, si, placing) {
   const filled = placed.length + (placing ? 1 : 0);
   return filled < seat.need || seniors;
 }
-let nodes = 0;
+// Rest quality: count people whose days off include two consecutive days. Search keeps going after the
+// first solution and returns the plan with the highest score, so "two days off in a row" is a preference,
+// not a requirement. Ties break on the most even hour spread.
+function restScore() {
+  let blocks = 0;
+  for (let i = 0; i < STAFF.length; i++) {
+    for (let d = 0; d < 6; d++) if (!plan[i][d] && !plan[i][d + 1]) { blocks++; break; }
+  }
+  return blocks;
+}
+function spread() { return Math.max(...hours) - Math.min(...hours); }
+let nodes = 0, best = null, bestKey = [-Infinity, -1];
+const LIMIT = 12_000_000;
 function solve(k) {
-  if (k === seats.length) return true;
-  nodes++;
+  if (k === seats.length) {
+    // Fair hours first (nobody 40h next to somebody 30h), then as many two-day breaks as fit.
+    const b = restScore(), sp = spread();
+    const key = [-sp, b];
+    if (key[0] > bestKey[0] || (key[0] === bestKey[0] && key[1] > bestKey[1])) {
+      bestKey = key;
+      best = plan.map((r) => r.slice()), bestHours = hours.slice();
+    }
+    return false; // keep searching for a better rest layout
+  }
+  if (nodes++ > LIMIT) return true;
   const seat = seats[k];
-  // try people with the fewest hours first (fairness), then by index for determinism
   const order = STAFF.map((_, i) => i).sort((a, b) => hours[a] - hours[b] || a - b);
   for (const si of order) {
     if (!fits(si, seat)) continue;
     seat.who = si; plan[si][seat.day] = seat.shift; hours[si] += seat.shift.min;
-    // senior check: if this completes the slot and no senior, undo
     const same = seats.filter((x) => x.day === seat.day && x.shift === seat.shift);
     const allPlaced = same.every((x) => x.who !== undefined);
     if (!(allPlaced && seat.shift === N && !same.some((x) => STAFF[x.who].senior))) {
@@ -69,9 +88,12 @@ function solve(k) {
   }
   return false;
 }
-const ok = solve(0);
-console.log(ok ? `solved after ${nodes} nodes` : `NO SOLUTION after ${nodes} nodes`);
+let bestHours = null;
+solve(0);
+const ok = !!best;
+console.log(ok ? `best of ${nodes} nodes: ${bestKey[1]}/${STAFF.length} with two consecutive days off, hour spread ${-bestKey[0]} min` : `NO SOLUTION after ${nodes} nodes`);
 if (!ok) process.exit(1);
+for (let i = 0; i < STAFF.length; i++) { plan[i] = best[i]; hours[i] = bestHours[i]; }
 const DAY = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 console.log("        " + DAY.map((d) => d.padEnd(6)).join("") + "  hours");
 for (let i = 0; i < STAFF.length; i++) {
