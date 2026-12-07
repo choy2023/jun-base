@@ -33,4 +33,4 @@ JUN's shop week: Mon/Tue 10:20-22:00 x2 (no split), Wed-Sun split into opening 1
 
 A hand-built plan (`scripts/scenario-7days-manual.js`, submitted pinned) passes with **24/24 and zero violations**, so the week is feasible; the greedy just cannot see one step ahead. This is the "greedy can leave slots empty a solver would fill" cost above, now with a reproducible fixture.
 
-The cheap fix, if wanted, is a one-step look-ahead in the slot order: before placing a night, count who could still open the next day and skip a candidate who is the last one. Still greedy, still explainable; a solver is not warranted for a roster of seven.
+A one-step look-ahead was tried the same day (penalise a night candidate who is among the last who could open the next morning). It made things worse: 23/28 to 22/28 across every seed, because in a tight week nearly every night candidate trips the "scarce" test, the penalty dwarfs the hours-based score, and fairness stops breaking ties. Reverted. The honest next step is backtracking, and that is a solver; for a roster of six or seven the manager pins the few rows the greedy misses, which is what the pinned example demonstrates.

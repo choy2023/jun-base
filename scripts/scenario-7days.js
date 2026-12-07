@@ -20,27 +20,24 @@ async function call(method, path, body) {
   return { status: r.status, json, text };
 }
 const T = (day, s, e, n, label) => ({ id: null, dayOfWeek: day, startTime: s, endTime: e, headcount: n, label, active: true });
+// Mon/Tue: one person opens 10:20-22:00, a second joins at 14:00 for the afternoon rush.
+// Wed-Sun: opening 10:20-18:00 x2, late 18:00-02:00 x2.
 const TEMPLATES = [
-  T(0, "10:20:00", "22:00:00", 2, "open"),      // Mon: one long shift, 2 people
-  T(1, "10:20:00", "22:00:00", 2, "open"),      // Tue
-  T(2, "10:20:00", "18:00:00", 2, "opening"), T(2, "18:00:00", "02:00:00", 2, "late"),   // Wed
-  T(3, "10:20:00", "18:00:00", 2, "opening"), T(3, "18:00:00", "02:00:00", 2, "late"),   // Thu
-  T(4, "10:20:00", "18:00:00", 2, "opening"), T(4, "18:00:00", "02:00:00", 2, "late"),   // Fri
-  T(5, "10:20:00", "18:00:00", 2, "opening"), T(5, "18:00:00", "02:00:00", 2, "late"),   // Sat
-  T(6, "10:20:00", "18:00:00", 2, "opening"), T(6, "18:00:00", "02:00:00", 2, "late"),   // Sun
+  T(0, "10:20:00", "22:00:00", 1, "open"), T(0, "14:00:00", "22:00:00", 1, "afternoon"),
+  T(1, "10:20:00", "22:00:00", 1, "open"), T(1, "14:00:00", "22:00:00", 1, "afternoon"),
+  ...[2, 3, 4, 5, 6].flatMap((d) => [T(d, "10:20:00", "18:00:00", 2, "opening"), T(d, "18:00:00", "02:00:00", 2, "late")]),
 ];
-// availability is Mon..Sun booleans
-// 7 people. The week needs 24 slots / 203h, so 6 is the arithmetic floor; the no-two-shifts-in-a-day
-// rule plus 10h minimum rest (a 02:00 close cannot be followed by a 10:20 open) makes it 7 in practice.
 // Same two crews as scenario-7days-manual.js. Night crew is off Mon/Tue by availability.
+// 6 people. 5 is infeasible, not just hard: a late shift costs the next morning too (02:00 to 10:20 is
+// 8h20), so 10 late slots across 5 people leave only 26 morning-capable person-days for 18 morning slots,
+// and with the 40h cap it collapses to 18/28. With 6 the greedy fills it.
 const STAFF = [
-  { name: "SARAH", role: "MANAGER", max: 40, avail: [1, 1, 1, 1, 1, 1, 1] },
   { name: "JUN",   role: "SENIOR",  max: 40, avail: [1, 1, 1, 1, 1, 1, 1] },
+  { name: "SARAH", role: "MANAGER", max: 40, avail: [1, 1, 1, 1, 1, 1, 1] },
+  { name: "MINHO", role: "SENIOR",  max: 40, avail: [1, 1, 1, 1, 1, 1, 1] },
   { name: "CLEO",  role: "JUNIOR",  max: 40, avail: [1, 1, 1, 1, 1, 1, 1] },
   { name: "HANA",  role: "JUNIOR",  max: 40, avail: [1, 1, 1, 1, 1, 1, 1] },
-  { name: "MINHO", role: "SENIOR",  max: 40, avail: [0, 0, 1, 1, 1, 1, 1] },
-  { name: "LEO",   role: "JUNIOR",  max: 40, avail: [0, 0, 1, 1, 1, 1, 1] },
-  { name: "DANI",  role: "JUNIOR",  max: 40, avail: [0, 0, 1, 1, 1, 1, 1] },
+  { name: "LEO",   role: "JUNIOR",  max: 40, avail: [1, 1, 1, 1, 1, 1, 1] },
 ];
 function monday(d) { const x = new Date(d); const k = (x.getDay() + 6) % 7; x.setDate(x.getDate() - k); return x; }
 const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
@@ -72,7 +69,7 @@ const DAY = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
     console.log("        " + DAY.map((d) => d.padEnd(13)).join(""));
     for (const s of w.staff || STAFF.map((x, i) => ({ id: Object.keys(by)[i], name: x.name }))) {
       const row = by[s.id] || {};
-      console.log(s.name.padEnd(8) + DAY.map((d, i) => (row[i] ? row[i].map((tid) => { const t = tplById[tid]; return (t.label === "late" ? "N" : "O") + t.startTime.slice(0, 5); }).join("+") : "-").padEnd(13)).join("") + "  " + hhmm(mins[s.id] || 0));
+      console.log(s.name.padEnd(8) + DAY.map((d, i) => (row[i] ? row[i].map((tid) => { const t = tplById[tid]; return (t.label === "late" ? "N" : t.label === "afternoon" ? "A" : "O") + t.startTime.slice(0, 5); }).join("+") : "-").padEnd(13)).join("") + "  " + hhmm(mins[s.id] || 0));
     }
     for (const v2 of w.violations) console.log("  !", v2.severity, v2.code, DAY[v2.detail.day], v2.detail.label, v2.detail.startTime + "-" + v2.detail.endTime, "need", v2.detail.need, "have", v2.detail.have);
   }
