@@ -183,6 +183,9 @@ public final class Scheduler {
         if (!s.isActive() || !s.availableOn(t.getDayOfWeek())) {
             return false;
         }
+        if (!s.worksLabel(t.getLabel())) { // ADR-0016: fixed crews; empty list means any shift
+            return false;
+        }
         if (daysWorked.getOrDefault(s.getId(), Set.of()).contains(t.getDayOfWeek())) {
             return false;
         }

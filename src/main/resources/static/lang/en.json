@@ -7,5 +7,8 @@
   "label.late": "Late",
   "label.open": "Open",
   "label.weekend": "Weekend",
-  "tpl.label": "Label"
+  "tpl.label": "Label",
+  "staff.types.hint": "Which shifts this person works. None selected = any shift.",
+  "staff.types.any": "any shift",
+  "staff.typesChanged": "{name}: shift types updated"
 }

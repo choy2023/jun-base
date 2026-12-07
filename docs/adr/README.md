@@ -21,3 +21,4 @@ Format: **Context → Options → Decision → Consequences**. Each file is ~30 
 | [0013](0013-month-view-read-only-summary.md) | Month view: a read-only summary over the Mondays that touch the month | Accepted |
 | [0014](0014-demo-sign-in-csrf-gated.md) | Demo sign-in: a CSRF-gated button, not a weak password | Accepted |
 | [0015](0015-label-presets-front-end-vocabulary.md) | Label presets: a front-end vocabulary, not a column | Accepted |
+| [0016](0016-fixed-crews-shift-types.md) | Fixed crews: an optional label filter on staff | Accepted |

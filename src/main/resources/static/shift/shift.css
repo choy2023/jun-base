@@ -198,3 +198,15 @@ body.month-mode .main-col { order: 1; }
 .mo-shift[class*="lb-"] { border-color: var(--lb); background: color-mix(in srgb, var(--lb) 18%, var(--bg)); }
 .mo-shift[class*="lb-"]::before { content: ""; display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--lb); margin-right: 4px; vertical-align: middle; }
 #tpl-label-preset { min-width: 0; }
+
+/* ---- shift-type chips on a staff row (ADR-0016) ---- */
+.types { display: inline-flex; flex-wrap: wrap; gap: 3px; margin-top: 3px; }
+.types .lt { font-size: 10.5px; line-height: 16px; padding: 0 6px; border-radius: 999px; border: 1px solid var(--border); background: transparent; color: var(--text-dim); cursor: pointer; }
+.types .lt.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+.types .lt.on.lb-opening { background: #2f7fd1; border-color: #2f7fd1; }
+.types .lt.on.lb-middle  { background: #5a8f3d; border-color: #5a8f3d; }
+.types .lt.on.lb-close   { background: #7a4fb3; border-color: #7a4fb3; }
+.types .lt.on.lb-late    { background: #b8453f; border-color: #b8453f; }
+.types .lt.on.lb-weekend { background: #c47a1e; border-color: #c47a1e; }
+.types .lt:disabled { opacity: .5; cursor: default; }
+.types .any { font-style: normal; font-size: 10.5px; color: var(--text-dim); opacity: .8; line-height: 16px; }

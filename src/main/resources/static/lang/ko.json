@@ -113,5 +113,8 @@
   "label.close": "마감",
   "label.late": "심야",
   "label.open": "오픈",
-  "label.weekend": "주말"
+  "label.weekend": "주말",
+  "staff.types.hint": "이 사람이 근무 가능한 시프트. 아무것도 선택 안 하면 전부 가능.",
+  "staff.types.any": "전부",
+  "staff.typesChanged": "{name}: 시프트 종류 변경됨"
 }

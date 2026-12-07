@@ -154,6 +154,8 @@ public class ShiftService {
             s.setAvailability(new ArrayList<>(in.availability()));
             s.setActive(in.active() == null || in.active());
             s.setRole(StaffRole.parse(in.role()));
+            s.setShiftTypes(in.shiftTypes() == null ? new ArrayList<>()
+                    : new ArrayList<>(in.shiftTypes().stream().map(String::trim).filter(x -> !x.isEmpty()).distinct().toList()));
             kept.add(s);
         }
         // Whatever is still in byId was not in the payload → delete (assignments cascade at the DB).
@@ -306,7 +308,7 @@ public class ShiftService {
     }
 
     static StaffOut toOut(Staff s) {
-        return new StaffOut(s.getId(), s.getName(), s.getMaxHoursPerWeek(), s.getMinHoursPerWeek(), s.getAvailability(), s.isActive(), s.getRole());
+        return new StaffOut(s.getId(), s.getName(), s.getMaxHoursPerWeek(), s.getMinHoursPerWeek(), s.getAvailability(), s.isActive(), s.getRole(), s.getShiftTypes());
     }
 
     static TemplateOut toOut(ShiftTemplate t) {

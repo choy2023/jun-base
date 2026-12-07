@@ -113,5 +113,8 @@
   "label.close": "クローズ",
   "label.late": "深夜",
   "label.open": "オープン",
-  "label.weekend": "週末"
+  "label.weekend": "週末",
+  "staff.types.hint": "この人が入れるシフト。未選択ならすべて可。",
+  "staff.types.any": "すべて",
+  "staff.typesChanged": "{name}: シフト種別を更新"
 }

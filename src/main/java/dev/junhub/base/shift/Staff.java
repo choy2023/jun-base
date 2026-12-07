@@ -80,6 +80,19 @@ public class Staff {
         return role != null && role.countsAsSenior();
     }
 
+    /**
+     * Shift labels this person works (ADR-0016, fixed crews). Empty = any shift. A template with no label
+     * is open to everyone regardless. Compared on the stored key, so the vocabulary stays language-neutral.
+     */
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(name = "shift_types", nullable = false, columnDefinition = "jsonb")
+    private List<String> shiftTypes = new ArrayList<>();
+
+    public boolean worksLabel(String label) {
+        return label == null || label.isBlank() || shiftTypes == null || shiftTypes.isEmpty()
+                || shiftTypes.contains(label);
+    }
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 

@@ -185,6 +185,22 @@ function wire() {
     } catch (err) { s.role = prev; sel.value = prev; toast(err.message, false); }
   });
   $("#staff-list").addEventListener("click", async (e) => {
+    const chip = e.target.closest("button[data-act=type]");
+    if (chip) {
+      if (!S.canEdit) return;
+      const id = +chip.closest("[data-id]").dataset.id;
+      const s = S.staff.find((x) => x.id === id); if (!s) return;
+      const prev = s.shiftTypes || [];
+      const set = new Set(prev);
+      set.has(chip.dataset.label) ? set.delete(chip.dataset.label) : set.add(chip.dataset.label);
+      s.shiftTypes = [...set];
+      try {
+        S.staff = await api("PUT", "/api/shift/staff", S.staff.map(toStaffIn));
+        renderStaff(); loadWeek(); // the scheduler now has fewer or more people per slot → re-validate
+        toast(t("staff.typesChanged", { name: s.name }, `${s.name}: shift types updated`));
+      } catch (err) { s.shiftTypes = prev; renderStaff(); toast(err.message, false); }
+      return;
+    }
     const btn = e.target.closest("button[data-act]"); if (!btn) return;
     const id = +btn.closest("[data-id]").dataset.id;
     const act = btn.dataset.act;
@@ -412,7 +428,7 @@ async function loadWeek() { try { S.week = await API.week(S.weekDate); renderWee
 function renderAll() { renderStaff(); renderTemplates(); renderWeek(); }
 
 // ------------------------------------------------------------------ shapes
-const toStaffIn = (s) => ({ id: s.id ?? null, name: s.name, maxHoursPerWeek: s.maxHoursPerWeek, minHoursPerWeek: s.minHoursPerWeek, availability: s.availability, active: s.active, role: s.role || "JUNIOR" });
+const toStaffIn = (s) => ({ id: s.id ?? null, name: s.name, maxHoursPerWeek: s.maxHoursPerWeek, minHoursPerWeek: s.minHoursPerWeek, availability: s.availability, active: s.active, role: s.role || "JUNIOR", shiftTypes: s.shiftTypes || [] });
 const ROLES = ["TRIAL", "JUNIOR", "SENIOR", "MANAGER"];
 function roleBadge(role) {
   const senior = role === "SENIOR" || role === "MANAGER";
@@ -426,6 +442,21 @@ function renderStaffDays(selected = [true, true, true, true, true, true, true]) 
   $("#staff-days").innerHTML = DAY_KEY.map((k, i) =>
     `<label class="day"><input type="checkbox" data-d="${i}" ${selected[i] ? "checked" : ""}><span data-i18n="day.${k}">${DAY[i]}</span></label>`).join("");
 }
+// ADR-0016: the labels a person may work. The chip set is every label currently on a template plus the
+// presets, so a label only goes away when no template and no staff member uses it. Empty = any shift.
+function labelVocabulary() {
+  const used = new Set(LABEL_PRESETS);
+  for (const tp of S.templates || []) if (tp.label) used.add(tp.label);
+  for (const st of S.staff || []) for (const l of st.shiftTypes || []) used.add(l);
+  return [...used];
+}
+function typesChips(s) {
+  const on = new Set(s.shiftTypes || []);
+  const vocab = labelVocabulary();
+  if (!vocab.length) return `<i class="any">${esc(t("staff.types.any", null, "any shift"))}</i>`;
+  return vocab.map((l) => `<button type="button" class="lt ${labelClass(l)} ${on.has(l) ? "on" : ""}" data-act="type" data-label="${esc(l)}" ${S.canEdit ? "" : "tabindex=-1"}>${esc(labelText(l))}</button>`).join("")
+    + (on.size ? "" : `<i class="any">${esc(t("staff.types.any", null, "any shift"))}</i>`);
+}
 function renderStaff() {
   const el = $("#staff-list");
   if (!S.staff.length) { el.innerHTML = `<div class="empty">${esc(t("staff.empty", null, "No staff yet."))}</div>`; return; }
@@ -438,6 +469,7 @@ function renderStaff() {
         </select>
         <span class="muted small">${s.maxHoursPerWeek}h ${s.minHoursPerWeek ? `· min ${s.minHoursPerWeek}h` : ""}</span>
         <span class="avail">${DAY.map((d, i) => `<i class="${s.availability[i] ? "on" : ""}" title="${d}">${d[0]}</i>`).join("")}</span>
+        <span class="types" data-id="${s.id}" title="${esc(t("staff.types.hint", null, "Which shifts this person works. None selected = any shift."))}">${typesChips(s)}</span>
       </div>
       <div class="item-act edit-only">
         <button class="icon-btn sm" data-act="toggle" title="${s.active ? "Deactivate" : "Activate"}">${s.active ? "⏸" : "▶"}</button>

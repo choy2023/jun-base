@@ -226,6 +226,43 @@ async function call(method, path, body, { raw = false } = {}) {
   c("labels: 41 chars → 400 (column is varchar(40))", r.status === 400, r.status);
   await call("PUT", "/api/shift/templates", []);
 
+  console.log("=== shift types / fixed crews (ADR-0016) ===");
+  // Staff carry an optional list of labels they work. Empty = any. PUT /staff is a full replace, so every
+  // call here sends the whole current list back with only shiftTypes changed. Ends with all cleared.
+  const cur = (await call("GET", "/api/shift/staff")).json;
+  const withTypes = (types) => cur.map((s) => ({ id: s.id, name: s.name, maxHoursPerWeek: s.maxHoursPerWeek, minHoursPerWeek: s.minHoursPerWeek, availability: s.availability, active: s.active, role: s.role, shiftTypes: types[s.name] ?? [] }));
+  // Alice is the only one available Monday; Bob and Cleo are the other two (order from GET: by name).
+  const st0 = cur.find((s) => s.name === "Alice"), st1 = cur.find((s) => s.name === "Bob");
+  const LATE_ONLY = Object.fromEntries(cur.filter((s) => s.name !== "Alice").map((s) => [s.name, ["late"]]));
+  r = await call("PUT", "/api/shift/staff", withTypes({ [st0.name]: ["opening", " Team lunch rush "], ...LATE_ONLY }));
+  c("shift types: trimmed, deduplicated, empty stays empty", r.status === 200
+    && r.json.find((s) => s.name === st0.name).shiftTypes.join("|") === "opening|Team lunch rush"
+    && r.json.filter((s) => s.name !== st0.name).every((s) => s.shiftTypes.join("|") === "late"), r.json.map((s) => [s.name, s.shiftTypes]));
+  r = await call("PUT", "/api/shift/staff", withTypes({ [st0.name]: ["x".repeat(41)] }));
+  c("shift types: 41-char label → 400", r.status === 400, r.status);
+  r = await call("PUT", "/api/shift/staff", withTypes({ [st0.name]: Array.from({ length: 13 }, (_, i) => "l" + i) }));
+  c("shift types: 13 labels → 400 (max 12)", r.status === 400, r.status);
+  c("shift types: a rejected PUT changes nothing", (await call("GET", "/api/shift/staff")).json.find((s) => s.name === st0.name).shiftTypes.join("|") === "opening|Team lunch rush");
+  // Scheduler: a Monday "late" that needs 1, with everyone available but the first person opening-only.
+  // The second person (late-only) takes it; then make the second opening-only too and it must go unfilled.
+  r = await call("PUT", "/api/shift/templates", [{ id: null, dayOfWeek: 0, startTime: "18:00:00", endTime: "02:00:00", headcount: 1, label: "late", active: true }]);
+  const lateId = r.json[0].id;
+  r = await call("PUT", `/api/shift/week?weekStart=${week}`, []);
+  r = await call("POST", `/api/shift/auto?weekStart=${week}&seed=1`);
+  // Alice (opening-only) is available Monday; so is Cleo (late-only). The late must go to Cleo, never Alice.
+  c("shift types: a late shift goes to a late-only person, never to opening-only Alice", r.json.assigned === 1 && r.json.week.assignments[0].staffName === "Cleo", r.json.week.assignments.map((x) => x.staffName));
+  // Everyone opening-only → the late has nobody.
+  r = await call("PUT", "/api/shift/staff", withTypes({}).map((s) => ({ ...s, shiftTypes: ["opening"] })));
+  r = await call("PUT", `/api/shift/week?weekStart=${week}`, []);
+  r = await call("POST", `/api/shift/auto?weekStart=${week}&seed=1`);
+  c("shift types: nobody works 'late' → unfilled, not violated", r.json.assigned === 0 && r.json.unfilled === 1, [r.json.assigned, r.json.unfilled]);
+  r = await call("PUT", "/api/shift/templates", [{ id: lateId, dayOfWeek: 0, startTime: "18:00:00", endTime: "02:00:00", headcount: 1, label: null, active: true }]);
+  r = await call("POST", `/api/shift/auto?weekStart=${week}&seed=1`);
+  c("shift types: an unlabelled template is open to restricted staff", r.json.assigned === 1 && r.json.unfilled === 0, [r.json.assigned, r.json.unfilled]);
+  r = await call("PUT", "/api/shift/staff", withTypes({}));
+  c("shift types: cleared back to any-shift", r.json.every((s) => s.shiftTypes.length === 0), r.json.map((s) => [s.name, s.shiftTypes]));
+  await call("PUT", `/api/shift/week?weekStart=${week}`, []);
+
   console.log("=== month view (ADR-0013) ===");
   // The day-notes block cleared the templates; make a fresh 5h Monday template so two weeks can carry one shift each.
   r = await call("PUT", "/api/shift/templates", [
