@@ -59,9 +59,7 @@
   "viol.overlap": "シフトが重複",
   "landing.title": "jun-base · サーバーツール",
   "landing.hero": "覚えているツール。",
-  "landing.lead": "jun-hubのツールはブラウザで終わって忘れます。こちらはデータが残ります · Spring Boot、PostgreSQL、Dockerコンテナ1つ。閲覧は公開、編集はログイン。ソースはGitHub。",
-  "landing.open": "開く →",
-  "landing.next": "次の作業",
+  "landing.lead": "データを保持する小さな Spring Boot ツール。閲覧は公開、編集はログイン。",
   "tool.shift.name": "シフトプランナー",
   "tool.shift.desc": "週間シフト表：スタッフの稼働可能日・繰り返しテンプレート・制約ベースの自動配置（公平性・上限時間・最小休憩）・ICS出力。",
   "staff.role": "役職",
@@ -93,9 +91,6 @@
   "login.passwordPh": "パスワード",
   "login.logout": "ログアウト",
   "login.loggedOut": "ログアウト · 閲覧のみ。",
-  "landing.liveTitle": "ライブ · 今週のシフト",
-  "landing.openFull": "プランナーを開く →",
-  "landing.liveNote": "ログインなしで閲覧できます（ADR-0012）。運用インスタンスのデモデータです。",
   "week.viewWeek": "週",
   "week.viewMonth": "月",
   "month.perStaff": "スタッフ別合計",
@@ -105,7 +100,6 @@
   "month.title": "{y}年{m}月",
   "login.demo": "デモログイン",
   "login.demoIn": "デモでログインしました · 自由に編集できます",
-  "landing.next1": "変更ログ: マネージャーが複数になったら (現在は1名)",
   "label.none": "ラベルなし",
   "label.custom": "自由入力…",
   "label.opening": "オープニング",
@@ -116,5 +110,8 @@
   "label.weekend": "週末",
   "staff.types.hint": "この人が入れるシフト。未選択ならすべて可。",
   "staff.types.any": "すべて",
-  "staff.typesChanged": "{name}: シフト種別を更新"
+  "staff.typesChanged": "{name}: シフト種別を更新",
+  "landing.liveLine": "スタッフ {people}人 · 今週 {filled}/{required} スロット",
+  "landing.liveCount": "{tools}/{tools} ライブ",
+  "badge.live": "ライブ"
 }

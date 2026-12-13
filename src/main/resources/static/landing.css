@@ -1,41 +1,59 @@
-/* jun-base landing, shares base.css design tokens; only the tool-grid and hero are new. */
-.hero { margin: 8px 0 28px; max-width: 640px; }
-.hero h1 { margin: 0 0 8px; font-size: 34px; letter-spacing: -0.02em; }
-.lead { color: var(--text-dim); margin: 0; }
+/* jun-base landing, mirrors jun-hub's shell: header, one-line hero, cards, footer.
+   Shares base.css design tokens; only the hero, tool-grid and card are defined here. */
+.hero { margin: 40px 0 28px; }
+.hero h1 { margin: 0 0 8px; font-size: 34px; letter-spacing: -0.02em; line-height: 1.2; }
+.lead { color: var(--text-dim); margin: 0; font-size: 16px; max-width: 640px; }
+.badges { margin-top: 14px; gap: 8px; }
 
-.tool-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 14px; margin-bottom: 28px; }
-.tool { display: flex; flex-direction: column; gap: 8px; text-decoration: none; color: var(--text);
+.logo { color: var(--accent); display: inline-flex; width: 22px; height: 22px; }
+.topnav { display: flex; gap: 14px; align-items: center; }
+.topnav a { color: var(--text-dim); text-decoration: none; font-size: 14px; }
+.topnav a:hover { color: var(--text); }
+.top .row { gap: 8px; }
+/* .badge and .row come from base.css, same tokens as the hub */
+.badge.meta { background: transparent; border: 1px solid var(--border); color: var(--text-dim); font-weight: 500; }
+
+/* same grid as the hub: 1 col on phones, 2 on tablets, 3 on desktop */
+.tool-grid { display: grid; gap: 16px; grid-template-columns: 1fr; margin-bottom: 48px; }
+@media (min-width: 640px) { .tool-grid { grid-template-columns: repeat(2, 1fr); } }
+@media (min-width: 1000px) { .tool-grid { grid-template-columns: repeat(3, 1fr); } }
+
+.tool { display: flex; flex-direction: column; text-decoration: none; color: var(--text);
   transition: border-color .15s, transform .15s; }
 .tool:hover { border-color: var(--accent); text-decoration: none; transform: translateY(-2px); }
-.tool-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
-.tool-icon { font-size: 26px; line-height: 1; }
-.tool b { font-size: 18px; }
-.tool-desc { color: var(--text-dim); font-size: 14px; line-height: 1.5; }
-.tool-open { margin-top: auto; color: var(--accent); font-size: 13px; font-weight: 600; }
-.tag { display: inline-flex; gap: 4px; flex-wrap: wrap; }
-.tag span { font-size: 10.5px; color: var(--text-dim); border: 1px solid var(--border); border-radius: 999px; padding: 2px 7px; }
+.tool-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; margin-bottom: 12px; }
+.tool-icon { width: 36px; height: 36px; color: var(--accent); display: inline-flex; }
+.tool-icon svg { width: 36px; height: 36px; }
+.tool b { font-size: 16px; margin-bottom: 6px; }
+.tool-desc { color: var(--text-dim); font-size: 14px; line-height: 1.5; flex: 1; }
+.tool-meta { margin-top: 12px; }
+.tool-live { font-size: 12.5px; color: var(--accent); font-weight: 600; font-variant-numeric: tabular-nums; }
+.tool-live:not(:empty)::before { content: ""; display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: #3fb950; margin-right: 6px; vertical-align: 1px; box-shadow: 0 0 0 3px rgba(63,185,80,.2); }
+.tag { display: inline-flex; gap: 6px; flex-wrap: wrap; margin-top: 12px; }
+.tag span { font-family: var(--mono); font-size: 11px; color: var(--text-dim); }
+/* header icon buttons: transparent, like the hub (the base `button` rule gives them a card background) */
+.top .icon-btn { background: transparent; border-color: transparent; color: var(--text-dim); padding: 6px; }
+.top .icon-btn:hover { border-color: transparent; color: var(--text); background: transparent; }
+.icon-btn svg { width: 18px; height: 18px; }
 
-.coming h2 { margin: 0 0 8px; font-size: 16px; }
-.coming ul { margin: 0; padding-left: 18px; line-height: 1.7; font-size: 14px; }
+.foot { margin-top: 48px; font-size: 13px; display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
+.foot a { color: var(--text-dim); text-decoration: none; }
+.foot a:hover { color: var(--text); }
 
 @media (max-width: 640px) {
   .hero h1 { font-size: 26px; }
-  .tool-grid { grid-template-columns: 1fr; }
+  .hero { margin-top: 28px; }
+  /* phones: brand + switcher + two icons need about 434px and a flex-wrap dropped the brand onto a third
+     line, so the header becomes a deliberate two-row grid instead (GitHub icon dropped, it is on every README):
+       row 1: brand ............ theme        row 2: jun-hub link ..... language switcher
+     header.top (0,1,1) in base.css outranks .top, so the grid rule has to carry the same specificity.
+     DOM order is brand, nav, spacer, switcher row, theme; order places them into the two rows. */
+  header.top { display: grid; grid-template-columns: 1fr auto; gap: 8px 10px; }
+  .brand, .topnav a, .lang-sw-btn { white-space: nowrap; }
+  .brand { order: 1; }
+  header.top #theme-btn { order: 2; }
+  .topnav { order: 3; }
+  .top .row { order: 4; justify-content: flex-end; }
+  .top .gh-link { display: none; }
+  .top .spacer { display: none; }
 }
-
-/* live preview card */
-.live { margin-bottom: 28px; }
-.live-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin-bottom: 6px; }
-.live-head h2 { margin: 0; font-size: 16px; display: flex; align-items: center; gap: 8px; }
-.dot { width: 8px; height: 8px; border-radius: 50%; background: #3fb950; box-shadow: 0 0 0 3px rgba(63,185,80,.2); }
-.live-grid { display: grid; gap: 4px; margin: 10px 0 8px; }
-.lv-row { display: grid; grid-template-columns: 90px 1fr; align-items: center; gap: 8px; font-size: 12.5px; }
-.lv-row b { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.lv-cells { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
-.lv { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 30px; border: 1px solid var(--border); border-radius: 6px; color: var(--text-dim); font-size: 11px; }
-.lv.days, .lv-days { color: var(--text-dim); font-size: 10.5px; }
-.lv.shift { background: color-mix(in srgb, var(--accent) 22%, var(--bg)); color: var(--text); border-color: color-mix(in srgb, var(--accent) 50%, var(--border)); font-variant-numeric: tabular-nums; }
-.lv.shift.pin { border-style: dashed; }
-.lv.closed { color: var(--warn); border-color: var(--warn); background: repeating-linear-gradient(135deg, transparent 0 4px, var(--border) 4px 5px); }
-.lv small { font-size: 9px; opacity: .7; }
-@media (max-width: 640px) { .lv-row { grid-template-columns: 64px 1fr; } .lv { min-height: 26px; font-size: 10px; } }
